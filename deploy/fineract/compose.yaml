@@ -1,0 +1,55 @@
+name: transfer
+x-api: &api
+  image: tomcat:10.1.59-jdk25-temurin
+  env_file:
+    - ../../.run/fineract/config/docker/env/fineract.env
+    - ../../.run/fineract/config/docker/env/fineract-common.env
+    - ../../.run/fineract/config/docker/env/fineract-postgresql.env
+    - ../../.run/fineract/config/docker/env/tracing.env
+  environment: &env
+    FINERACT_SERVER_SSL_ENABLED: "false"
+    FINERACT_DEFAULT_TENANTDB_TIMEZONE: UTC
+    JAVA_TOOL_OPTIONS: "-Xms256m -Xmx1200m -XX:ActiveProcessorCount=2 -Duser.timezone=UTC"
+    MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+    MANAGEMENT_OTLP_TRACING_ENDPOINT: http://collector:4318/v1/traces
+    MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: http://collector:9411/api/v2/spans
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+    OTEL_SERVICE_NAME: fineract
+    SPRING_APPLICATION_NAME: fineract
+  volumes:
+    - ../../.run/fineract-provider.war:/usr/local/tomcat/webapps/fineract-provider.war:ro
+  depends_on:
+    db: {condition: service_healthy}
+services:
+  db:
+    image: postgres:18.3
+    env_file: ../../.run/fineract/config/docker/env/postgresql.env
+    volumes:
+      - ../../.run/fineract/config/docker/postgresql/docker-entrypoint-initdb.d/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 50
+  api1:
+    <<: *api
+    environment:
+      <<: *env
+      FINERACT_NODE_ID: "1"
+  api2:
+    <<: *api
+    environment:
+      <<: *env
+      FINERACT_NODE_ID: "2"
+  gateway:
+    image: haproxy:3.0-alpine
+    ports: ["127.0.0.1:18080:8080"]
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.139.0
+    command: ["--config=/etc/collector.yaml"]
+    user: "0:0"
+    volumes:
+      - ../collector.yaml:/etc/collector.yaml:ro
+      - ../../.run/telemetry:/observations

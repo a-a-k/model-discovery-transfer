@@ -1,0 +1,53 @@
+name: Runtime qualification
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: Application to qualify
+        type: choice
+        options: [both, fineract, train-ticket]
+        default: both
+      footprint:
+        description: Train Ticket footprint
+        type: choice
+        options: [full, slice]
+        default: full
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(inputs.system == 'both' && '["fineract","train-ticket"]' || format('["{0}"]', inputs.system)) }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - name: Runner and live deployment
+        env:
+          SUBJECT: ${{ matrix.system }}
+          FOOTPRINT: ${{ inputs.footprint }}
+        run: |
+          mkdir -p evidence
+          { date -u; uname -sr; nproc; free -m; df -h /; } > evidence/runner.txt
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          bash "scripts/$SUBJECT.sh" up "$FOOTPRINT"
+          bash "scripts/$SUBJECT.sh" status
+          if [[ -f study/live.py ]]; then python -m study.live qualify --system "$SUBJECT"; fi
+      - name: Record diagnostic evidence
+        if: always()
+        env:
+          SUBJECT: ${{ matrix.system }}
+        run: |
+          mkdir -p evidence
+          bash "scripts/$SUBJECT.sh" status > evidence/status.txt 2>&1 || true
+          bash "scripts/$SUBJECT.sh" logs > evidence/runtime.log 2>&1 || true
+          df -h / >> evidence/runner.txt
+          free -m >> evidence/runner.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: qualification-${{ matrix.system }}-${{ inputs.footprint }}-${{ github.run_attempt }}
+          path: evidence/

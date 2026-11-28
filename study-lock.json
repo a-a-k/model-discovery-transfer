@@ -1,0 +1,21 @@
+{
+  "fineract": {
+    "repo": "apache/fineract",
+    "version": "1.16.1",
+    "commit": "c643dab306fe29798951591ce825fd5e5272923e",
+    "binary_sha512": "85fdb4b156520e5d13b74fc6f9c69873177e0ded02c9e5781bba627aa434997822bbd114a8224d4c50d948aa12ea12cf216230bbc1ab0472668969597109eb6d"
+  },
+  "train_ticket": {
+    "repo": "FudanSELab/train-ticket",
+    "version": "v1.0.0",
+    "commit": "fa8d9efb35b2ed5ec1d18f60510167767c8fb2bf"
+  },
+  "pbs": {
+    "repo": "MB3R-Lab/mb3r-software-complex-repro",
+    "version": "v1.3.3",
+    "commit": "9971a0a25cc7f4dad05ba98976f8b11aa39522de",
+    "procrustes": "378f35f242f25fda7392646bfbba66312b669144",
+    "bering": "86db92066a5284d52b87a1000af0a0ea7e925a91",
+    "sheaft": "9248f50ccb1bc93dc26f1ca234b4f88b52880031"
+  }
+}
