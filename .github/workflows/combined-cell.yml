@@ -13,6 +13,7 @@ jobs:
     env:
       CELL: ${{ inputs.cell }}
       KUBECONFIG: ${{ github.workspace }}/.run/kubeconfig
+      TT_READY_TIMEOUT: ${{ fromJSON(inputs.cell).footprint == 'full' && '42m' || '26m' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {persist-credentials: false}
@@ -47,6 +48,19 @@ jobs:
         run: |
           python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
           python -u -m study.combined_campaign --cell "$CELL"
+      - name: Capture the reason a Train Ticket deployment did not become ready
+        if: failure() && !cancelled() && fromJSON(inputs.cell).system == 'train-ticket'
+        run: |
+          if [[ -f evidence/inventory.json ]]; then exit 0; fi
+          timeout 30 bash scripts/train-ticket.sh status > evidence/failed-status.txt 2>&1 || true
+          timeout 30 bash scripts/train-ticket.sh logs > evidence/failed-runtime.log 2>&1 || true
+          if kubectl -n transfer get pods -o json --request-timeout=10s > "$RUNNER_TEMP/pods.json"; then
+            jq -r '.items[]|select(any(.status.containerStatuses[]?;.restartCount>0 and .ready==false))|.metadata.name' "$RUNNER_TEMP/pods.json" | head -n 10 > "$RUNNER_TEMP/restarted"
+            while IFS= read -r pod; do
+              timeout 10 kubectl -n transfer logs "$pod" --previous --tail=200 2>/dev/null \
+                | grep -Ei 'caused by|outofmemory|exception|connection refused|failed to' | tail -n 12 > "evidence/prior-$pod.txt" || true
+            done < "$RUNNER_TEMP/restarted"
+          fi
       - name: Preserve the evidence and a small reference copy
         if: always() && !cancelled()
         run: |
