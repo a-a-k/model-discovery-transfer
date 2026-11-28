@@ -30,9 +30,11 @@ case "$1" in
       sleep 2
     done
     "${kc[@]}" exec deploy/tsdb -- mysql -uts -pstudy-only ts -NBe 'select 1'
+    registry=$("${kc[@]}" get svc nacos -o jsonpath='{.spec.clusterIP}')
+    curl --noproxy '*' -fsS --retry 45 --retry-all-errors --retry-delay 2 --max-time 4 "http://$registry:8848/nacos/v1/console/health/readiness"
     python scripts/train_manifest.py apps "$footprint" | kubectl -n transfer apply -f -
     # Each pod must be available. Timeouts are infrastructure observations.
-    "${kc[@]}" wait --for=condition=Available deployment --all --timeout="${TT_READY_TIMEOUT:-12m}"
+    "${kc[@]}" wait --for=condition=Available deployment --all --timeout="${TT_READY_TIMEOUT:-26m}"
     "${kc[@]}" rollout status deployment/ts-order-service --timeout=180s
     svcport=$("${kc[@]}" get svc ts-gateway-service -o jsonpath='{.spec.ports[0].port}')
     "${kc[@]}" port-forward svc/ts-gateway-service "18080:$svcport" >.run/forward.log 2>&1 &
@@ -48,7 +50,13 @@ case "$1" in
   db-off) "${kc[@]}" scale deployment/tsdb --replicas=0; "${kc[@]}" wait --for=delete pod -l app=tsdb --timeout=90s ;;
   db-on) "${kc[@]}" scale deployment/tsdb --replicas=1; "${kc[@]}" rollout status deployment/tsdb --timeout=120s ;;
   status) "${kc[@]}" get deploy,pod -o wide ;;
-  logs) "${kc[@]}" get events --sort-by=.lastTimestamp | tail -90; for name in ts-gateway-service ts-order-service ts-preserve-service skywalking; do "${kc[@]}" logs deployment/"$name" --tail=25 2>/dev/null || true; done ;;
+  logs)
+    "${kc[@]}" get events --sort-by=.lastTimestamp | tail -65
+    "${kc[@]}" get pods -o json | jq '[.items[] | {pod:.metadata.name,containers:[(.status.containerStatuses // [])[]|{ready,restartCount,lastState}]}]'
+    for name in nacos ts-gateway-service ts-travel-service ts-order-service ts-preserve-service skywalking; do
+      "${kc[@]}" logs deployment/"$name" --tail=40 2>/dev/null || true
+    done
+    ;;
   sql) shift; "${kc[@]}" exec -i deployment/tsdb -- mysql -uts -pstudy-only ts --batch --raw --skip-column-names -e "$1" ;;
   *) exit 2 ;;
 esac
