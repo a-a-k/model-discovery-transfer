@@ -114,3 +114,46 @@ jobs:
           else
             gh release create "$tag" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "$mode series $RUN, attempt $ATTEMPT" --notes-file publication/README.md publication/* evidence.tar.gz
           fi
+      - name: Record original attempt provenance
+        if: inputs.source_attempt == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.source_run }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY"
+          tag="study-$RUN-1"
+          sha=$(jq -r .head_sha /tmp/source-run.json)
+          [[ $(gh api "$endpoint/actions/runs/$RUN" --jq .run_attempt) == 1 ]]
+          [[ $(gh api "$endpoint/git/ref/tags/$tag" --jq .object.sha) == "$sha" ]]
+          gh api --paginate --slurp "$endpoint/actions/runs/$RUN/attempts/1/jobs?per_page=100" > /tmp/source-jobs.json
+          gh api --paginate --slurp "$endpoint/actions/runs/$RUN/artifacts?per_page=100" > /tmp/source-artifacts.json
+          gh api "$endpoint/releases/tags/$tag" > /tmp/source-release.json
+          asset_names=$(for path in publication/* evidence.tar.gz; do basename "$path"; done | jq -Rsc 'split("\n")[:-1]')
+          jq -en --arg run "$RUN" --arg sha "$sha" --arg tag "$tag" --argjson names "$asset_names" \
+            --slurpfile jobs /tmp/source-jobs.json --slurpfile artifacts /tmp/source-artifacts.json \
+            --slurpfile release /tmp/source-release.json '
+            def sha256: type == "string" and test("^sha256:[0-9a-f]{64}$");
+            [$jobs[0][] | .jobs[]] as $j |
+            [$artifacts[0][] | .artifacts[]] as $a |
+            [$release[0].assets[] | select(.name as $name | $names | index($name) != null)] as $r |
+            if ($j | length > 0 and all(.[]; .run_attempt == 1 and (.run_id | tostring) == $run and
+                   .head_sha == $sha and .status == "completed")) and
+               ($a | length > 0 and all(.[]; (.workflow_run.id | tostring) == $run and
+                   .workflow_run.head_sha == $sha and (.digest | sha256))) and
+               ($r | length == ($names | length) and all(.[]; .digest | sha256))
+            then {
+              source_run: ($run | tonumber), source_attempt: 1, source_sha: $sha, release_tag: $tag,
+              jobs: ($j | sort_by(.id) | map({id,name,started_at,completed_at,conclusion})),
+              artifacts: ($a | sort_by(.id) | map({id,name,digest,size_in_bytes,created_at})),
+              release_assets: ($r | sort_by(.name) | map({id,name,digest,size}))
+            }
+            else error("Incomplete or inconsistent original attempt provenance") end' > source-inventory.json
+          digest="sha256:$(sha256sum source-inventory.json | cut -d ' ' -f 1)"
+          existing=$(jq -r '.assets[] | select(.name == "source-inventory.json") | .digest' /tmp/source-release.json)
+          [[ $(gh api "$endpoint/actions/runs/$RUN" --jq .run_attempt) == 1 ]]
+          if [[ -n "$existing" ]]; then
+            [[ "$existing" == "$digest" ]] || { echo 'Existing original attempt inventory differs.' >&2; exit 1; }
+          else
+            gh release upload "$tag" -R "$GITHUB_REPOSITORY" source-inventory.json
+            [[ $(gh api "$endpoint/releases/tags/$tag" --jq '.assets[] | select(.name == "source-inventory.json") | .digest') == "$digest" ]]
+          fi
