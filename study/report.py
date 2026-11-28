@@ -82,11 +82,12 @@ def report(root,out,systems,seeds,mode):
                     point["routing"]=pred.get("routing",{}).get(op,{}).get(load)
                     point["graph_exact"]=model.get("graph_exact",{}).get(load)
                     point["first_pair"]=live.get("first_pair")
+                    point["direct_shrunk"]=live.get("direct_shrunk")
                     row={"system":system,"seed":seed,"load":load,"operation":op,"observed":truth.get("delta"),
                         "observed_lo":truth.get("lo"),"observed_hi":truth.get("hi"),"model_status":model.get("status","missing"),
                         **point}
                     for method,val in point.items():
-                        linked=direct_linked if method in ("direct","first_pair") else model_linked
+                        linked=direct_linked if method in ("direct","first_pair","direct_shrunk") else model_linked
                         band=metric_bounds(val,truth["lo"],truth["hi"]) if truth and linked else None
                         row[method+"_error_lo"]=band[0] if band else None
                         row[method+"_error_hi"]=band[1] if band else None
@@ -100,9 +101,9 @@ def report(root,out,systems,seeds,mode):
             for op in OPERATIONS[system]:
                 group=[r for r in rows if (r["system"],r["load"],r["operation"])==(system,load,op)]
                 answers={m:summary([r[m+"_error_lo"] for r in group if r["observed"] is not None and r[m+"_error_lo"] is not None])
-                         for m in ("pbs","b0","direct","routing","graph_exact","first_pair")}
+                         for m in ("pbs","b0","direct","routing","graph_exact","first_pair","direct_shrunk")}
                 paired_errors={}
-                for other in ("b0","direct","routing","graph_exact","first_pair"):
+                for other in ("b0","direct","routing","graph_exact","first_pair","direct_shrunk"):
                     common=[r for r in group if r["observed"] is not None and r["pbs_error_lo"] is not None and r[other+"_error_lo"] is not None]
                     paired_errors[other]=summary([r["pbs_error_lo"]-r[other+"_error_lo"] for r in common],(-2000,2000))
                 groups.append({"system":system,"operation":op,"load":load,"planned":len(group),

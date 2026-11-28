@@ -47,11 +47,22 @@ def estimate_direct(records, ops, maximum, final=False):
         radius=2000*math.sqrt(math.log(2*6/0.05)/(2*n))
         cert=[max(-1000,lo-radius),min(1000,hi+radius)]
         stable=False
+        shrinkage=None
+        combined=None
+        if identified:
+            shrinkage=0.5
+            if n>=2:
+                # Fit against independent direct probes, before any held-out data exist.
+                total=sum(vals)
+                shrinkage=min((0,.25,.5,.75,1),key=lambda w:sum(
+                    abs(w*(total-v)/(n-1)-v) for v in vals))
+            combined=shrinkage*mean(vals)
         if identified and n>=4:
             mid=n//2
             stable=abs(mean(vals[:mid])-mean(vals[mid:]))<=20 and max(vals)-min(vals)<=40
         out[op]={"delta":mean(vals) if identified else None,"identified":[lo,hi],
-            "first_pair":vals[0],"simultaneous_95":cert,"stable":stable,"precision_certified":(cert[1]-cert[0])<=40}
+            "first_pair":vals[0],"direct_shrunk":combined,"shrinkage_weight":shrinkage,
+            "simultaneous_95":cert,"stable":stable,"precision_certified":(cert[1]-cert[0])<=40}
     stop=final or len(records)>=maximum or (bool(records) and all(
         v.get("precision_certified",False) or v["stable"] for v in out.values()))
     return {"seeds":seeds,"operations":out,"stop":stop,"max_campaigns":maximum,
