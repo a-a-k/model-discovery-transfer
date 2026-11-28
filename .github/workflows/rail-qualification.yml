@@ -1,0 +1,70 @@
+name: Train Ticket historical-context qualification
+run-name: Train Ticket scenario qualification / ${{ inputs.budget_minutes || 70 }} min per deployment
+on:
+  workflow_dispatch:
+    inputs:
+      budget_minutes:
+        description: Runner budget per independent full deployment
+        type: number
+        default: 70
+        required: true
+permissions: {contents: read}
+jobs:
+  measure:
+    name: Full Train Ticket / ${{ matrix.case }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [g822-115-29s, d94-1012-60s]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - name: Initialize evidence and record runner
+        run: mkdir -p evidence
+      - name: Deploy two healthy replicas and qualify the scenario
+        env:
+          BUDGET_MINUTES: ${{ inputs.budget_minutes || 70 }}
+        run: bash scripts/rail-qualification.sh "${{ matrix.case }}" "$BUDGET_MINUTES"
+      - name: Capture deployment diagnostics for unresolved results
+        if: ${{ !cancelled() }}
+        run: |
+          if ! jq -e '.status == "pass" or .status == "fail"' evidence/rail.json >/dev/null 2>&1; then
+            timeout 30 bash scripts/train-ticket.sh status > evidence/failed-status.txt 2>&1 || true
+            timeout 30 bash scripts/train-ticket.sh logs > evidence/failed-runtime.log 2>&1 || true
+          fi
+      - name: Seal original evidence
+        if: ${{ !cancelled() }}
+        run: (cd evidence && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0r sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: rail-qualification-${{ matrix.case }}-attempt-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+  report:
+    needs: measure
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: rail-qualification-*-attempt-${{ github.run_attempt }}
+          path: inputs
+      - name: Verify and summarize both scenarios
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          for directory in inputs/rail-qualification-*; do
+            if [[ -d "$directory" ]]; then (cd "$directory" && sha256sum -c --quiet SHA256SUMS); fi
+          done
+          python -m study.rail_qualification report --input inputs --output report
+          cat report/README.md >> "$GITHUB_STEP_SUMMARY"
+          (cd report && sha256sum README.md rail.json > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rail-qualification-report-attempt-${{ github.run_attempt }}
+          path: report/
+          if-no-files-found: error

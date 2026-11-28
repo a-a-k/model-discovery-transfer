@@ -128,7 +128,7 @@ def read_fixture(load, travel_date):
         return {"verified":False,"error":type(error).__name__,"date":travel_date}
 
 
-def rung(load, replicas, rate, number, budget_end, *, seconds=None):
+def rung(load, replicas, rate, number, budget_end, *, seconds=None, ticket_users=None):
     seconds = duration(rate) if seconds is None else seconds
     offered = Fraction(rate)*seconds
     if offered.denominator != 1 or offered < 500 or offered % 5:
@@ -144,10 +144,15 @@ def rung(load, replicas, rate, number, budget_end, *, seconds=None):
     if time.monotonic() >= prepare_end:
         return {"rate":rate,"status":"unresolved","reason":"runner_time_budget"}
     started = time.monotonic()
+    ticket_user_count = None
     try:
         if load.system == "train-ticket":
             customers = []
-            for index in range(USERS):
+            customer_count = USERS if ticket_users is None else int(ticket_users)
+            if customer_count < 1:
+                raise ValueError("Train Ticket user pool must contain at least one customer")
+            ticket_user_count = customer_count
+            for index in range(customer_count):
                 if time.monotonic() >= prepare_end:
                     raise TimeoutError("User pool preparation exhausted its time budget")
                 customers.append(load.fixtures.register_ticket_user(f"{label}/{index}"))
@@ -215,6 +220,7 @@ def rung(load, replicas, rate, number, budget_end, *, seconds=None):
     ):
         status, reason = "unresolved", "train_ticket_fixture_seat_or_account_limit"
     return {"rate":rate,"status":status,"reason":reason,"seconds":seconds,"fixture_seconds":fixture_seconds,
+            "ticket_users":ticket_user_count,"unique_reservation_contacts":sum(r["op"] == "reserve" for r in rows),
             "started_per_second":block["started"]/seconds,"dropped":block["generator_dropped"],
             "operations":ops,"block":label,"travel_date":travel_date,"vus":vus,"schedule":schedule,
             "observed_ready_counts":dict(Counter(str(s["ready"]) for s in samples)),
