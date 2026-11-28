@@ -1,0 +1,75 @@
+name: Recover the archived Fineract k4/s1 contrast
+on: workflow_dispatch
+permissions: {contents: write, actions: read}
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ORIGINAL_TAG: combined-46161294624-1
+      RECOVERY_TAG: combined-46161294624-1-k4-recovery
+      SOURCE_SHA: 9ae6dd2f15d547341106d22200d8a893fdb0cf96
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - name: Verify original raw observations and prospective inputs
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY"
+          [[ $(gh api "$endpoint/git/ref/tags/$ORIGINAL_TAG" --jq .object.sha) == "$SOURCE_SHA" ]]
+          mkdir -p original publication
+          gh api "$endpoint/actions/runs/46161294624/attempts/1" > original/run.json
+          jq -e --arg sha "$SOURCE_SHA" '.head_sha==$sha and .run_attempt==1 and .status=="completed" and .path==".github/workflows/combined.yml"' original/run.json
+          gh api "$endpoint/actions/jobs/141033219011" > original/job.json
+          jq -e '.run_id==46161294624 and .run_attempt==1 and .conclusion=="failure" and (.name | endswith("/ case-validation-fineract-full-hour-r2-k4-s1"))' original/job.json
+          gh release download "$ORIGINAL_TAG" -p report.json -D original
+          echo 'cdcbc0b54f555fb685da763535ea00e634180ad13a9f90d38dfb5125fa947c1c  original/report.json' | sha256sum -c
+          verify_zip() {
+            local id=$1 name=$2 checksum=$3 destination=$4
+            local archive="$RUNNER_TEMP/combined-recover-$id.zip"
+            gh api "$endpoint/actions/artifacts/$id" > "original/$id.json"
+            jq -e --arg name "$name" --arg digest "sha256:$checksum" --arg sha "$SOURCE_SHA" \
+              '.name==$name and .digest==$digest and .workflow_run.id==46161294624 and .workflow_run.head_sha==$sha' "original/$id.json"
+            gh api "$endpoint/actions/artifacts/$id/zip" > "$archive"
+            echo "$checksum  $archive" | sha256sum -c
+            unzip -q "$archive" -d "$destination"
+          }
+          verify_zip 15269609072 raw-case-validation-fineract-full-hour-r2-k4-s1 5786397283219b485b6103189a6a962bbd643eb979aeea3f3874c2e4d59ba62b original/raw-zip
+          verify_zip 15270945339 case-validation-fineract-full-hour-r2-k4-s1 165d632f4dc84d7512defe849189792dfd9d739f4eab655654afae7f961fefa1 original/receipt
+          verify_zip 15270241902 case-forecast-fineract-full-hour-r2 5e840e352f7fcdf40df6f7b7f125a132555a10c477caeb074fd58b2eb67bd228 original/forecast
+          verify_zip 15270183564 direct-seal-1 87fea3dd739049d65ba14c6c523863be5033f0acdd60e793b3ec91b27df31ecd original/seal
+          echo '7076f4614a6ec4314dda288219e58a0a70bfe6190b6aa69f9c61a54224891a0c  original/raw-zip/evidence.tar.gz' | sha256sum -c
+          mkdir -p original/raw
+          tar -xzf original/raw-zip/evidence.tar.gz -C original/raw
+          (cd original/raw && sha256sum -c --quiet SHA256SUMS)
+          (cd original/receipt && sha256sum -c --quiet SHA256SUMS)
+          (cd original/forecast && sha256sum -c --quiet SHA256SUMS && sha256sum -c --quiet forecast.sha256)
+          (cd original/seal && sha256sum -c --quiet direct.sha256)
+          jq -n --arg run "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA" \
+            --slurpfile source_run original/run.json --slurpfile source_job original/job.json \
+            --slurpfile raw original/15269609072.json --slurpfile receipt original/15270945339.json \
+            --slurpfile forecast original/15270241902.json --slurpfile seal original/15270183564.json \
+            '{derivation_run:$run,derivation_sha:$sha,
+              source_run:($source_run[0]|{id,run_attempt,head_sha,conclusion,html_url}),
+              source_job:($source_job[0]|{id,started_at,completed_at,conclusion,html_url}),
+              source_artifacts:([$raw[0],$receipt[0],$forecast[0],$seal[0]]|map({id,name,digest})),
+              source_report_sha256:"cdcbc0b54f555fb685da763535ea00e634180ad13a9f90d38dfb5125fa947c1c",
+              source_raw_sha256:"7076f4614a6ec4314dda288219e58a0a70bfe6190b6aa69f9c61a54224891a0c"}' > publication/provenance.json
+      - name: Score the archived campaign and the conditional portfolio
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          python -m study.combined_recover --raw original/raw --receipt original/receipt \
+            --forecast original/forecast --seal original/seal --original original/report.json --out publication
+          cat publication/README.md >> "$GITHUB_STEP_SUMMARY"
+          (cd publication && sha256sum README.md recovery.json provenance.json > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: original-k4-s1-sensitivity, path: publication/, if-no-files-found: error}
+      - name: Publish the separate sensitivity release
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY"
+          if ! gh api "$endpoint/git/ref/tags/$RECOVERY_TAG" --silent 2>/dev/null; then
+            gh api --method POST "$endpoint/git/refs" -f ref="refs/tags/$RECOVERY_TAG" -f sha="$GITHUB_SHA" --silent
+          fi
+          [[ $(gh api "$endpoint/git/ref/tags/$RECOVERY_TAG" --jq .object.sha) == "$GITHUB_SHA" ]]
+          gh release create "$RECOVERY_TAG" --verify-tag --prerelease \
+            --title 'Fineract k4/s1 archived-outcome recovery sensitivity' --notes-file publication/README.md publication/*
