@@ -1,7 +1,9 @@
 """Synthetic window provenance, absolute comparison and independent SQL checks."""
 import json
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
+import time
 import unittest
 from unittest.mock import patch
 
@@ -11,6 +13,14 @@ from study.live import save
 
 
 class RailDiscoverySmoke(unittest.TestCase):
+    def test_inventory_retry_preserves_initial_failure(self):
+        success = subprocess.CompletedProcess([], 0, '{"slots": []}', "")
+        failure = subprocess.TimeoutExpired("inventory", 20, stderr=b"pod not ready")
+        with patch.object(discovery.subprocess, "run", side_effect=[failure, success]), patch.object(discovery.time, "sleep"):
+            inventory, proof = discovery.capture_stable(time.monotonic()+240)
+        self.assertEqual(inventory, {"slots": []})
+        self.assertEqual(proof, {"status": "verified", "errors_before_success": ["pod not ready"]})
+
     def test_registered_segment_and_absolute_percentage_point_comparisons(self):
         batch = discovery.schedule(discovery.SYSTEM, discovery.PROFILE, discovery.FOOTPRINT)
         self.assertEqual((batch["seconds"], batch["offered"], batch["writes"], batch["deadline_seconds"]), (29, 575, 115, 2))

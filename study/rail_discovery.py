@@ -3,9 +3,11 @@ import argparse
 from contextlib import contextmanager
 from fractions import Fraction
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import time
 
 from .campaign import precondition, read, training_groups
@@ -114,6 +116,23 @@ def stop_observers():
     return receipts
 
 
+def capture_stable(until):
+    deadline = min(until-120, time.monotonic()+60)
+    errors = []
+    while deadline-time.monotonic() >= 1:
+        try:
+            result = subprocess.run([sys.executable, "-m", "study.rail_discovery", "inventory"], capture_output=True,
+                                    text=True, check=True, timeout=min(20, deadline-time.monotonic()))
+            return json.loads(result.stdout), {"status": "verified", "errors_before_success": errors}
+        except ERRORS as error:
+            detail = getattr(error, "stderr", None) or str(error)
+            if isinstance(detail, bytes):
+                detail = detail.decode(errors="replace")
+            errors.append(detail[-500:])
+            time.sleep(max(0, min(3, deadline-time.monotonic())))
+    return None, {"status": "unverified", "errors": errors}
+
+
 def measure():
     batch = schedule(SYSTEM, PROFILE, FOOTPRINT)
     until = time.monotonic()+60*BUDGET_MINUTES
@@ -154,8 +173,6 @@ def measure():
                 if outcomes and all(row["outcome"] is True for row in outcomes):
                     successful.append(block["label"])
             report["successful_native_short_prewarm_labels"] = successful
-            inventory = capture(SYSTEM, REPLICAS)
-            save(EVIDENCE/"inventory.json", inventory)
             time.sleep(7)
             _, report["trace_inputs"]["native_short_prewarm"] = trace_input("native-prewarm", "native", successful)
         with phase("native_fixed_rate_segment_a"):
@@ -203,7 +220,17 @@ def measure():
                     report["obi"]["segment_a"] = error_details(error)
                 return high+short
 
+        inventory = None
         try:
+            with phase("verify_full_inventory"):
+                inventory, report["initial_full_inventory"] = capture_stable(until)
+            if inventory is None:
+                try:
+                    supplement()
+                except ERRORS as error:
+                    report["obi"] = {**report.get("obi", {}), "acquisition_error": error_details(error)}
+                raise ValueError("Full data-plane inventory is unverified. Structural forecasts abstain.")
+            save(EVIDENCE/"inventory.json", inventory)
             with phase("pbs_install"):
                 subprocess.run(["bash", "scripts/pbs.sh"], check=True, timeout=150)
             with phase("unchanged_combined_model"):
@@ -238,13 +265,16 @@ def measure():
         with phase("rest_on_same_deployment"):
             time.sleep(REST_SECONDS)
             wait(SYSTEM, REPLICAS, timeout=90)
-            before_b = capture(SYSTEM, REPLICAS)
-            save(EVIDENCE/"inventory-before-b.json", before_b)
-            initial = {slot["id"]: (slot["service"], slot["uid"]) for slot in inventory["slots"]}
-            current = {slot["id"]: (slot["service"], slot["uid"]) for slot in before_b["slots"]}
-            if {key: value[0] for key, value in current.items()} != {key: value[0] for key, value in initial.items()}:
-                raise ValueError("The full data-plane sampling frame changed before segment B")
-            report["slots_with_new_runtime_identity_before_b"] = sorted(key for key in initial if initial[key] != current[key])
+            before_b, report["evaluation_full_inventory"] = capture_stable(until)
+            if before_b:
+                save(EVIDENCE/"inventory-before-b.json", before_b)
+            same_frame = False
+            if inventory and before_b:
+                initial = {slot["id"]: (slot["service"], slot["uid"]) for slot in inventory["slots"]}
+                current = {slot["id"]: (slot["service"], slot["uid"]) for slot in before_b["slots"]}
+                same_frame = {key: value[0] for key, value in current.items()} == {key: value[0] for key, value in initial.items()}
+                report["slots_with_new_runtime_identity_before_b"] = sorted(key for key in initial if initial[key] != current.get(key))
+            report["evaluation_frame_matches_forecast"] = same_frame
         with phase("fresh_fixed_rate_segment_b"):
             report["segment_b"] = segment(load, batch, 4, until)
             observed = report["segment_b"]["score"]
@@ -252,8 +282,8 @@ def measure():
                 start = read(EVIDENCE/"blocks"/report["segment_b"]["block"]/"block.json")["started_at"]
                 if start <= result["produced_at"]:
                     raise ValueError("Evaluation began before forecast seal")
-                report["absolute_same_deployment_comparison"] = comparison(result, observed)
-        report["status"] = "complete" if observed and not report.get("model_error") and all(
+                report["absolute_same_deployment_comparison"] = comparison(result if same_frame else {**result, "operations": {}}, observed)
+        report["status"] = "complete" if observed and same_frame and not report.get("model_error") and all(
             result.get("operations", {}).get(op, {}).get("pbs", {}).get("healthy", {}).get("status") == "forecast"
             and any(evidence["selected_groups"] for evidence in target_coverage[op].values()) for op in OPS) else "partial"
     except ERRORS as error:
@@ -308,18 +338,22 @@ def render(report):
     for name in ("failure", "model_error"):
         if name in report:
             out.append(f"- **{name.replace('_', ' ')}**. {report[name]['error_type']}. {report[name]['error']}")
+    if report.get("evaluation_frame_matches_forecast") is False:
+        out.append("- The evaluation full frame could not be matched to the forecast frame. Absolute observations and the measured-rate reference remain available where recorded.")
     return "\n".join(out)+"\n"
 
 
 def main():
     require_actions()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("measure", "report"))
+    parser.add_argument("phase", choices=("measure", "report", "inventory"))
     parser.add_argument("--input", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.phase == "measure":
         measure()
+    elif args.phase == "inventory":
+        print(json.dumps(capture(SYSTEM, REPLICAS)))
     else:
         path = args.input/"discovery.json"
         report = read(path) if path.is_file() else {"status": "partial", "reason": "measurement_report_missing"}
