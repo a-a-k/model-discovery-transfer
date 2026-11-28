@@ -26,11 +26,19 @@ case "$1" in
     kubectl create namespace transfer --dry-run=client -o yaml | kubectl apply -f -
     python scripts/train_manifest.py infra "$footprint" | kubectl -n transfer apply -f -
     for name in tsdb nacos rabbitmq skywalking; do "${kc[@]}" rollout status deploy/"$name" --timeout=240s; done
+    # The image uses a temporary local-socket server during database initialization.
+    # Check the TCP listener used by application clients before applying their manifests.
+    database_ready=false
     for i in {1..100}; do
-      if "${kc[@]}" exec deploy/tsdb -- mysql -uts -pstudy-only ts -NBe 'select 1' >/dev/null 2>&1; then break; fi
+      if "${kc[@]}" exec deploy/tsdb -- mysql --protocol=TCP -h127.0.0.1 -uts -pstudy-only ts -NBe 'select 1' >/dev/null 2>&1; then
+        database_ready=true
+        break
+      fi
       sleep 2
     done
-    "${kc[@]}" exec deploy/tsdb -- mysql -uts -pstudy-only ts -NBe 'select 1'
+    if [[ $database_ready != true ]]; then
+      "${kc[@]}" exec deploy/tsdb -- mysql --protocol=TCP -h127.0.0.1 -uts -pstudy-only ts -NBe 'select 1'
+    fi
     registry=$("${kc[@]}" get svc nacos -o jsonpath='{.spec.clusterIP}')
     curl --noproxy '*' -fsS --retry 45 --retry-all-errors --retry-delay 2 --max-time 4 "http://$registry:8848/nacos/v1/console/health/readiness"
     python scripts/train_manifest.py apps "$footprint" --order-replicas "$replicas" | kubectl -n transfer apply -f -
