@@ -32,6 +32,7 @@ def summary(values, bounds=(0,2000)):
 
 
 def report(root,out,systems,seeds,mode):
+    settings={s["system"]:s for path,s in files(root,"settings.json") if path.parent.name.startswith("cal-")}
     models={}
     model_hash={}
     for path,p in files(root,"predictions.json"):
@@ -148,7 +149,7 @@ def report(root,out,systems,seeds,mode):
         per["held_out_validation_minutes"]=costs.get(system+"/validation")
     completed_minutes=sum(j["minutes"] for j in archived.get("jobs",[]) if j["minutes"] is not None)
     confirmed=mode=="confirm" and all(g["observed_points"]==g["planned"] for g in groups)
-    data={"mode":mode,"groups":groups,"identified_validation_complete":confirmed,
+    data={"mode":mode,"groups":groups,"calibration":settings,"identified_validation_complete":confirmed,
         "workflow_stage_runner_minutes":costs,"discovery_stage_minutes":forecast_costs,"comparator_minutes":comparator_cost,
         "archived_completed_runner_minutes_all_series":completed_minutes,"human_minutes":None,"database_controls":controls,
         "transition_blocks":transition_rows,
@@ -156,7 +157,10 @@ def report(root,out,systems,seeds,mode):
         "model_availability":sum(r["pbs"] is not None for r in rows),"registered_cases":len(rows)}
     save(out/"results.json",data)
     lines=["# Transfer study results","",f"Series: {mode}. External paired contrasts: {len(rows)} registered. PBS forecasts: {data['model_availability']}.",
-        "","Mean absolute error is in extra incorrect operations per 1,000. Coverage reports issued PBS forecasts and identified live contrasts.",
+        "","| System | Footprint | Normal operations/s | Elevated operations/s | Deadline (s) |","|---|---|---:|---:|---:|"]
+    for s,conf in settings.items():
+        lines.append(f"| {s} | {conf['footprint']} | {conf['rates']['normal']:.2f} | {conf['rates']['elevated']:.2f} | {conf['deadline']} |")
+    lines+=["","Mean absolute error is in extra incorrect operations per 1,000. Coverage reports issued PBS forecasts and identified live contrasts.",
         "","| System | Operation | Load | PBS coverage | Identified live | PBS MAE | B0 MAE | Direct MAE |",
         "|---|---|---|---:|---:|---:|---:|---:|"]
     for g in groups:
@@ -171,6 +175,15 @@ def report(root,out,systems,seeds,mode):
         values=[c[key] for key in ("common_pilot_minutes","pbs_discovery_total_minutes","one_direct_pair_each_load_minutes",
                                     "stopped_direct_total_minutes","held_out_validation_minutes")]
         lines.append("| "+s+" | "+" | ".join("—" if v is None else f"{v:.1f}" for v in values)+" |")
+    if controls:
+        lines+=["","### Database interruption at normal load","",
+                "| System | Operation | Offered | Incorrect | Unknown |","|---|---|---:|---:|---:|"]
+        for system in systems:
+            for op in OPERATIONS[system]:
+                subset=[c for c in controls if c["system"]==system and c["operation"]==op]
+                if subset:
+                    numbers=[sum(c[k] for c in subset) for k in ("offered","incorrect","unknown")]
+                    lines.append("| "+system+" | "+op+" | "+" | ".join(map(str,numbers))+" |")
     lines+=["","Economic advantage is undetermined until complete comparable human and compute costs are available.",
             "See comparison.csv for coverage, unknown-outcome bounds and the restricted routing comparison."]
     (out/"README.md").write_text("\n".join(lines)+"\n")
