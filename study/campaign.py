@@ -155,9 +155,18 @@ def discover(settings,seed):
             for op in gaps:
                 chosen[op]=combined[op]
             info["source_traces"]=len(extra)
-            subprocess.run(["docker","logs","--tail","25","transfer-obi"],stdout=(EVIDENCE/"obi.log").open("w"),stderr=subprocess.STDOUT)
+            counts=read(EVIDENCE/"obi-capture.json")
+            if not counts["spans"]:
+                for op in gaps:
+                    if chosen[op]["status"]=="unavailable":
+                        chosen[op]={"status":"acquisition_failure","reason":"No eBPF spans in the live supplemental window"}
         else:
             info["diagnostic"]=agent.stderr[-850:]
+            for op in gaps:
+                chosen[op]={"status":"acquisition_failure","reason":"Supplemental collector did not start"}
+        for vessel in ("transfer-obi","transfer-obi-export"):
+            with (EVIDENCE/(vessel+".log")).open("w") as stream:
+                subprocess.run(["docker","logs","--tail","45",vessel],stdout=stream,stderr=subprocess.STDOUT)
         info["seconds"]=time.time()-start
         save(EVIDENCE/"supplement.json",info)
     # Calibration and all incoming traces precede the independently hosted validation jobs.
