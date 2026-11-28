@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+from urllib.parse import urlsplit
 
 CONTRACTS = {
     "read-account": ("fineract","GET","/fineract-provider/api/v1/savingsaccounts/{id}",["fineract"]),
@@ -34,11 +35,21 @@ def operation_for(path, method):
     return None
 
 
+def span_route(attributes, name):
+    for key in ("http.route","url.path","http.target","url.full","http.url","url"):
+        value=attributes.get(key)
+        if isinstance(value,str) and value:
+            clean=urlsplit(value).path if "://" in value else value.split("?")[0]
+            if clean:
+                return clean
+    return name.split(" ",1)[-1].split("?")[0]
+
+
 def timestamp(ns):
     return dt.datetime.fromtimestamp(int(ns)/1e9,dt.timezone.utc).isoformat().replace("+00:00","Z")
 
 
-def normalize(path, source, windows, external):
+def normalize(path, source, windows, external, diagnostics=None):
     """Use actual client trace IDs or an observed route inside the measurement windows."""
     traces={}
     if not path.is_file():
@@ -58,14 +69,20 @@ def normalize(path, source, windows, external):
                         start=int(s.get("startTimeUnixNano",0))/1e9
                         if not any(lo<=start<=hi for lo,hi in windows):
                             continue
-                        fields={k:v for k,v in attrs(s.get("attributes",[])).items() if k in KEEP}
+                        raw=attrs(s.get("attributes",[]))
+                        fields={k:v for k,v in raw.items() if k in KEEP}
                         kind=s.get("kind",0)
                         kind=KINDS.get(kind,str(kind).lower().removeprefix("span_kind_"))
                         tid=s["traceId"].lower()
                         name=s.get("name","")
                         method=str(fields.get("http.request.method",fields.get("http.method","")))
-                        route=fields.get("http.route",fields.get("url.path",fields.get("http.target",name)))
+                        route=span_route(raw,name)
                         op=operation_for(route,method)
+                        if diagnostics is not None:
+                            diagnostics["services"][service]=diagnostics["services"].get(service,0)+1
+                            diagnostics["spans"]+=1
+                            if any(k in raw for k in ("db.system","db.system.name")):
+                                diagnostics["database_spans"]+=1
                         if kind=="server" and op and service==CONTRACTS[op][0]:
                             fields["http.route"]=CONTRACTS[op][2]
                             fields["http.request.method"]=CONTRACTS[op][1]

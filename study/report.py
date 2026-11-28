@@ -16,17 +16,19 @@ def files(root,name):
         yield path,json.loads(path.read_text())
 
 
-def summary(values):
+def summary(values, bounds=(0,2000)):
     n=len(values)
     if not n:
-        return {"n":0,"mean":None,"ci95":None}
+        return {"n":0,"mean":None,"ci95":None,"bounded_95":None}
     avg=mean(values)
     ci=None
     if n>1 and stdev(values)>0:
         from scipy.stats import t
         h=float(t.ppf(1-0.05/(2*8),n-1))*stdev(values)/math.sqrt(n)
         ci=[avg-h,avg+h]
-    return {"n":n,"mean":avg,"ci95":ci}
+    radius=(bounds[1]-bounds[0])*math.sqrt(math.log(2*8/.05)/(2*n))
+    return {"n":n,"mean":avg,"ci95":ci,
+            "bounded_95":[max(bounds[0],avg-radius),min(bounds[1],avg+radius)]}
 
 
 def report(root,out,systems,seeds,mode):
@@ -40,6 +42,11 @@ def report(root,out,systems,seeds,mode):
         models[key]=p
     direct={}
     for path,d in files(root,"direct.json"):
+        if path.parent.name!=f"direct-{d['system']}-{d['load']}":
+            continue
+        checksum=(path.parent/"direct.sha256").read_text().split()[0]
+        if hashlib.sha256(path.read_bytes()).hexdigest()!=checksum or not d["stop"]:
+            raise ValueError("Invalid direct forecast")
         key=(d["system"],d["load"])
         if key not in direct or len(d["seeds"])>len(direct[key]["seeds"]):
             direct[key]=d
@@ -83,21 +90,56 @@ def report(root,out,systems,seeds,mode):
                 group=[r for r in rows if (r["system"],r["load"],r["operation"])==(system,load,op)]
                 answers={m:summary([r[m+"_error_lo"] for r in group if r["observed"] is not None and r[m] is not None])
                          for m in ("pbs","b0","direct","routing","graph_exact","first_pair")}
-                common=[r for r in group if r["observed"] is not None and r["pbs"] is not None and r["b0"] is not None]
-                delta=summary([r["pbs_error_lo"]-r["b0_error_lo"] for r in common])
+                paired_errors={}
+                for other in ("b0","direct","routing","graph_exact","first_pair"):
+                    common=[r for r in group if r["observed"] is not None and r["pbs"] is not None and r[other] is not None]
+                    paired_errors[other]=summary([r["pbs_error_lo"]-r[other+"_error_lo"] for r in common],(-2000,2000))
                 groups.append({"system":system,"operation":op,"load":load,"planned":len(group),
                     "observed_points":sum(r["observed"] is not None for r in group),
                     "pbs_issued":sum(r["pbs"] is not None for r in group),"absolute_errors":answers,
-                    "paired_error_difference_pbs_minus_b0":delta})
+                    "paired_error_difference_pbs_minus_control":paired_errors})
     jobs=[j for _,j in files(root,"job.json")]
     # Total elapsed job timings from the Actions API are published with all run attempts.
     costs={}
     for j in jobs:
         k=j["system"]+"/"+j["phase"]
         costs[k]=costs.get(k,0)+(j["end"]-j["start"])/60
+    forecast_costs={}
+    for _,record in files(root,"forecast-costs.json"):
+        for stage,seconds in record["seconds"].items():
+            k=record["system"]+"/"+stage
+            forecast_costs[k]=forecast_costs.get(k,0)+seconds/60
+    controls=[]
+    transition_rows=[]
+    for path,metadata in files(root,"block.json"):
+        if metadata["role"].startswith("validation") and metadata["block"] in ("db-control","withdrawal","restoration"):
+            outcome=path.parent/"outcomes.json"
+            if not outcome.is_file():
+                continue
+            observed=json.loads(outcome.read_text())
+            for op in OPERATIONS[metadata["system"]]:
+                sample=[r for r in observed if r["op"]==op]
+                record={"system":metadata["system"],"seed":metadata["seed"],"block":metadata["block"],
+                        "load":metadata["role"].removeprefix("validation-"),"operation":op,"offered":len(sample),
+                        "incorrect":sum(r["outcome"] is False for r in sample),"unknown":sum(r["outcome"] is None for r in sample)}
+                (controls if metadata["block"]=="db-control" else transition_rows).append(record)
+    ledger=out/"actions-costs.json"
+    archived=json.loads(ledger.read_text()) if ledger.is_file() else {}
+    comparator_cost={s:{} for s in systems}
+    for system in systems:
+        per=comparator_cost[system]
+        per["one_direct_pair_each_load_minutes"]=sum((j["end"]-j["start"])/60 for j in jobs
+            if j["system"]==system and j["phase"]=="direct" and j["seed"]==101)
+        per["stopped_direct_total_minutes"]=costs.get(system+"/direct")
+        per["pbs_discovery_total_minutes"]=costs.get(system+"/discover")
+        per["common_pilot_minutes"]=costs.get(system+"/calibrate")
+        per["held_out_validation_minutes"]=costs.get(system+"/validation")
+    completed_minutes=sum(j["minutes"] for j in archived.get("jobs",[]) if j["minutes"] is not None)
     confirmed=mode=="confirm" and all(g["observed_points"]==g["planned"] for g in groups)
     data={"mode":mode,"groups":groups,"identified_validation_complete":confirmed,
-        "workflow_stage_runner_minutes":costs,"human_minutes":None,
+        "workflow_stage_runner_minutes":costs,"discovery_stage_minutes":forecast_costs,"comparator_minutes":comparator_cost,
+        "archived_completed_runner_minutes_all_series":completed_minutes,"human_minutes":None,"database_controls":controls,
+        "transition_blocks":transition_rows,
         "economic_verdict":"undetermined; no independently timed human preparation ledger",
         "model_availability":sum(r["pbs"] is not None for r in rows),"registered_cases":len(rows)}
     save(out/"results.json",data)
@@ -110,6 +152,13 @@ def report(root,out,systems,seeds,mode):
             v=g["absolute_errors"][m]["mean"]
             return "—" if v is None else f"{v:.2f}"
         lines.append(f"| {g['system']} | {g['operation']} | {g['load']} | {g['pbs_issued']}/{g['planned']} | {g['observed_points']}/{g['planned']} | {fmt('pbs')} | {fmt('b0')} | {fmt('direct')} |")
+    lines+=["","### Compute cost","",
+            "| System | Healthy calibration (min) | PBS discovery (min) | First direct pair at each load (min) | Stopped direct (min) | Held-out validation (min) |",
+            "|---|---:|---:|---:|---:|---:|"]
+    for s,c in comparator_cost.items():
+        values=[c[key] for key in ("common_pilot_minutes","pbs_discovery_total_minutes","one_direct_pair_each_load_minutes",
+                                    "stopped_direct_total_minutes","held_out_validation_minutes")]
+        lines.append("| "+s+" | "+" | ".join("—" if v is None else f"{v:.1f}" for v in values)+" |")
     lines+=["","Economic advantage is undetermined until complete comparable human and compute costs are available.",
             "See comparison.csv for coverage, unknown-outcome bounds and the restricted routing comparison."]
     (out/"README.md").write_text("\n".join(lines)+"\n")

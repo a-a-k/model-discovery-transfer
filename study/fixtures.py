@@ -11,7 +11,7 @@ import requests
 BASE = "http://127.0.0.1:18080"
 FIN = "/fineract-provider/api/v1/"
 TRIP = "G1234"
-ROUTE = {"from": "Shang Hai", "to": "Su Zhou"}
+ROUTE = {"from": "Su Zhou", "to": "Shang Hai"}
 FIN_DATE = {"locale": "en", "dateFormat": "yyyy-MM-dd"}
 OPEN_DATE = "2025-01-10"
 
@@ -130,6 +130,6 @@ class Fixtures:
                     "count":int(count),"amount":amount,"balance":balance,"receipt":receipt}
             else:
                 vals=groups.get(row["document"],[])
-                effect=(len(vals)==1 and vals[0][1:]==[row["user"],row["trip"],row["date"],"0","shanghai","suzhou"])
+                effect=(len(vals)==1 and vals[0][1:]==[row["user"],row["trip"],row["date"],"0","suzhou","shanghai"])
                 result[row["id"]]={"effect":effect,"count":len(vals)}
         return result

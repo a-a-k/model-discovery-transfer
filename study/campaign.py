@@ -93,7 +93,11 @@ def training_groups(system, labels, source):
         windows.append((meta["started_at"],meta["ended_at"]))
         ids.update({r["trace"]:r["op"] for r in read(folder/"offered.json")})
     path=RUNTIME/("telemetry" if source=="native" else "obi")/"traces.jsonl"
-    groups=normalize(path,source,windows,ids)
+    counts={"source":source,"collector_file":path.is_file(),"bytes":path.stat().st_size if path.is_file() else 0,
+            "spans":0,"services":{},"database_spans":0}
+    groups=normalize(path,source,windows,ids,counts)
+    counts["operation_traces"]=len(groups)
+    save(EVIDENCE/f"{source}-capture.json",counts)
     save(EVIDENCE/f"{source}-traces.json",groups)
     return groups
 
@@ -102,7 +106,9 @@ def discover(settings,seed):
     system=settings["system"]
     started=time.time()
     load=Load(system,seed,"discovery")
+    initialized=time.time()
     subprocess.run(["bash","scripts/pbs.sh"],check=True)
+    tooling=time.time()
     b0={}
     availability={}
     for profile in settings["rates"]:
@@ -128,10 +134,12 @@ def discover(settings,seed):
             b0.setdefault(op,{})[profile]={"s":sum(v is True for v in vals),"n":len(vals),
                 "unknown":sum(v is None for v in vals),"delta":0 if known else None,
                 "probability":sum(v is True for v in vals)/len(vals) if known else None}
+    collected=time.time()
     time.sleep(6)
     native=training_groups(system,list(settings["rates"]),"native")
     initial=build(system,seed,"native",native,availability)
     save(EVIDENCE/"native-before-supplement.json",initial)
+    fitted=time.time()
     chosen=dict(initial)
     gaps=[op for op,res in initial.items() if res["status"]=="unavailable"]
     if gaps:
@@ -166,6 +174,10 @@ def discover(settings,seed):
     predictions={"system":system,"seed":seed,"settings":settings,"b0":b0,"routing":routing,"pbs":chosen,
         "availability":availability,"produced_at":time.time(),"elapsed_seconds":time.time()-started}
     save(EVIDENCE/"predictions.json",predictions)
+    save(EVIDENCE/"forecast-costs.json",{"system":system,"seed":seed,"seconds":{
+        "common_fixture_initialization":initialized-started,"pbs_tool_install":tooling-initialized,
+        "common_healthy_requests_and_readiness":collected-tooling,"native_collection_and_fit":fitted-collected,
+        "supplement_and_finalization":time.time()-fitted}})
     digest=hashlib.sha256((EVIDENCE/"predictions.json").read_bytes()).hexdigest()
     (EVIDENCE/"predictions.sha256").write_text(digest+"  predictions.json\n")
     if any(v["status"]=="tool_error" for v in chosen.values()):
