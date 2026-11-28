@@ -11,7 +11,7 @@ import time
 from .campaign import precondition, read
 from .capacity import DEADLINE, rung
 from .fixtures import ROUTE, TRIP
-from .live import EVIDENCE, Load, read_client_events, require_actions, save
+from .live import EVIDENCE, Load, require_actions, save
 
 
 REPLICAS = 2
@@ -79,7 +79,7 @@ def verify_trip_fixture(load, when, required_seats):
 
 def prewarm_evidence():
     blocks = []
-    totals = {op: {"offered": 0, "started": 0, "correct": 0} for op in ("search", "reserve")}
+    totals = {op: {"offered": 0, "correct": 0} for op in ("search", "reserve")}
     for label in ("startup-1", "startup-2"):
         folder = EVIDENCE / "blocks" / label
         if not (folder / "block.json").is_file():
@@ -87,14 +87,11 @@ def prewarm_evidence():
         info = read(folder / "block.json")
         offered = read(folder / "offered.json") if (folder / "offered.json").is_file() else []
         outcomes = read(folder / "outcomes.json") if (folder / "outcomes.json").is_file() else []
-        starts = {event["id"] for event in read_client_events(folder / "client.jsonl")
-                  if event.get("event") == "start"}
         verdicts = {result["id"]: result.get("outcome") for result in outcomes}
         for row in offered:
             op = row["op"]
             if op in totals:
                 totals[op]["offered"] += 1
-                totals[op]["started"] += row["id"] in starts
                 totals[op]["correct"] += verdicts.get(row["id"]) is True
         blocks.append({"label": label, "offered": info.get("offered"), "started": info.get("started")})
     return {"blocks": blocks, "operations": totals}

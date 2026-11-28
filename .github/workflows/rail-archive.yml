@@ -1,0 +1,113 @@
+name: Archive original Train Ticket rail qualification
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        type: string
+        required: true
+        description: Completed rail-qualification workflow run ID
+      source_attempt:
+        type: string
+        default: '1'
+        description: Original measurement attempt
+permissions: {actions: read, contents: write}
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - name: Verify source run, original artifacts, and job provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.source_run }}
+          ATTEMPT: ${{ inputs.source_attempt }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN" =~ ^[1-9][0-9]*$ && "$ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          tag="rail-$RUN-$ATTEMPT"
+          endpoint="repos/$GITHUB_REPOSITORY"
+          mkdir -p publication inputs
+          gh api "$endpoint/actions/runs/$RUN/attempts/$ATTEMPT" > publication/source-run.json
+          source_sha=$(jq -er '.head_sha | select(test("^[a-f0-9]{40}$"))' publication/source-run.json)
+          jq -e '.path == ".github/workflows/rail-qualification.yml" and .status == "completed"' \
+            publication/source-run.json >/dev/null
+          gh api --paginate --slurp "$endpoint/actions/runs/$RUN/artifacts?per_page=100" \
+            | jq -c '[.[].artifacts[] | select(.expired == false)]' > "$RUNNER_TEMP/rail-artifacts.json"
+          : > "$RUNNER_TEMP/rail-verified.jsonl"
+          for case in g822-115-29s d94-1012-60s; do
+            name="rail-qualification-$case-attempt-$ATTEMPT"
+            archive="$RUNNER_TEMP/$name.zip"
+            artifact=$(jq -ce --arg name "$name" '[.[] | select(.name == $name)] | select(length == 1) | .[0]' \
+              "$RUNNER_TEMP/rail-artifacts.json")
+            id=$(jq -er .id <<< "$artifact")
+            digest=$(jq -er '.digest | select(test("^sha256:[a-f0-9]{64}$"))' <<< "$artifact")
+            gh api "$endpoint/actions/artifacts/$id/zip" > "$archive"
+            echo "${digest#sha256:}  $archive" | sha256sum -c
+            unzip -q "$archive" -d "inputs/$name"
+            (cd "inputs/$name" && sha256sum -c --quiet SHA256SUMS)
+            jq -c '{id,name,digest,size_in_bytes,created_at}' <<< "$artifact" >> "$RUNNER_TEMP/rail-verified.jsonl"
+          done
+          jq -s . "$RUNNER_TEMP/rail-verified.jsonl" > publication/source-artifacts.json
+          gh api --paginate --slurp "$endpoint/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" \
+            > publication/source-jobs.json
+          for case in g822-115-29s d94-1012-60s; do
+            job_name="Full Train Ticket / $case"
+            jq -e --arg name "$job_name" --arg run "$RUN" --arg attempt "$ATTEMPT" --arg sha "$source_sha" '
+              [.[].jobs[] | select(.name == $name and (.status == "completed") and
+                (.conclusion == "success" or .conclusion == "failure") and
+                ((.run_id|tostring) == $run) and ((.run_attempt|tostring) == $attempt) and .head_sha == $sha)]
+              | length == 1' publication/source-jobs.json >/dev/null
+            job_file="inputs/rail-qualification-$case-attempt-$ATTEMPT/job.json"
+            jq -e --arg case "$case" --arg run "$RUN" --arg attempt "$ATTEMPT" --arg sha "$source_sha" '
+              .system == "train-ticket" and .phase == "rail" and .status != "running" and
+              ((.run_id|tostring) == $run) and ((.run_attempt|tostring) == $attempt) and .source_sha == $sha' \
+              "$job_file" >/dev/null
+          done
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          python -m study.rail_archive --input inputs --output publication --run "$RUN" --attempt "$ATTEMPT" \
+            --source-sha "$source_sha" --artifacts publication/source-artifacts.json
+          (cd publication && sha256sum README.md rail.json source-run.json source-jobs.json \
+            source-artifacts.json evidence.tar.gz > SHA256SUMS)
+          cat publication/README.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish verified archive without replacing existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.source_run }}
+          ATTEMPT: ${{ inputs.source_attempt }}
+        run: |
+          set -euo pipefail
+          tag="rail-$RUN-$ATTEMPT"
+          endpoint="repos/$GITHUB_REPOSITORY"
+          source_sha=$(jq -er .head_sha publication/source-run.json)
+          if ! gh api "$endpoint/git/ref/tags/$tag" > "$RUNNER_TEMP/rail-tag.json" 2>/dev/null; then
+            gh api --method POST "$endpoint/git/refs" -f "ref=refs/tags/$tag" -f "sha=$source_sha" \
+              > "$RUNNER_TEMP/rail-tag.json"
+          fi
+          [[ $(jq -er .object.sha "$RUNNER_TEMP/rail-tag.json") == "$source_sha" ]]
+          if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease \
+              --title "Train Ticket rail qualification $RUN, attempt $ATTEMPT" --notes-file publication/README.md
+          fi
+          release_url=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json apiUrl --jq .apiUrl)
+          gh api "$release_url/assets" > "$RUNNER_TEMP/rail-release-assets.json"
+          for path in publication/*; do
+            asset=$(basename "$path")
+            if jq -e --arg asset "$asset" 'any(.[]; .name == $asset)' "$RUNNER_TEMP/rail-release-assets.json" >/dev/null; then
+              digest=$(jq -r --arg asset "$asset" '.[] | select(.name == $asset) | .digest' \
+                "$RUNNER_TEMP/rail-release-assets.json")
+              [[ "$digest" == "sha256:$(sha256sum "$path" | cut -d ' ' -f 1)" ]]
+            else
+              gh release upload "$tag" -R "$GITHUB_REPOSITORY" "$path"
+            fi
+          done
+          gh api "$release_url/assets" > "$RUNNER_TEMP/rail-release-assets.json"
+          for path in publication/*; do
+            asset=$(basename "$path")
+            digest=$(jq -r --arg asset "$asset" '.[] | select(.name == $asset) | .digest' \
+              "$RUNNER_TEMP/rail-release-assets.json")
+            [[ "$digest" == "sha256:$(sha256sum "$path" | cut -d ' ' -f 1)" ]]
+          done
+          if [[ $(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft) == true ]]; then
+            gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false
+          fi
