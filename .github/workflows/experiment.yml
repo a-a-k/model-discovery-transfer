@@ -26,6 +26,7 @@ permissions: {contents: read}
 jobs:
   plan:
     runs-on: ubuntu-24.04
+    permissions: {contents: write}
     outputs:
       systems: ${{ steps.grid.outputs.systems }}
       seeds: ${{ steps.grid.outputs.seeds }}
@@ -46,6 +47,17 @@ jobs:
           print("systems="+json.dumps(["fineract","train-ticket"] if s=="both" else [s]))
           print("seeds="+json.dumps(list(range(1,n+1))))
           PY
+      - name: Register the source revision while it is current
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="study-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          endpoint="repos/$GITHUB_REPOSITORY/git"
+          if ! gh api "$endpoint/ref/tags/$tag" --silent 2>/dev/null; then
+            gh api --method POST "$endpoint/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          fi
+          [[ $(gh api "$endpoint/ref/tags/$tag" --jq .object.sha) == "$GITHUB_SHA" ]]
   campaign:
     needs: plan
     strategy:
@@ -85,10 +97,15 @@ jobs:
         with:
           name: report-${{ github.run_id }}
           path: publication/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: evidence-${{ github.run_id }}
+          path: evidence.tar.gz
+          compression-level: 0
       - name: Publish versioned evidence and report
         env:
           GH_TOKEN: ${{ github.token }}
           MODE: ${{ inputs.mode }}
         run: |
           tag="study-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "$MODE series $GITHUB_RUN_ID, attempt $GITHUB_RUN_ATTEMPT" --notes-file publication/README.md publication/* evidence.tar.gz
+          gh release create "$tag" --verify-tag --prerelease --title "$MODE series $GITHUB_RUN_ID, attempt $GITHUB_RUN_ATTEMPT" --notes-file publication/README.md publication/* evidence.tar.gz

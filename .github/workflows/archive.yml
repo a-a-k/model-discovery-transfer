@@ -1,0 +1,53 @@
+name: Recover a completed evidence publication
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        type: string
+        required: true
+        description: Run ID of the experiment with a completed report
+      source_attempt:
+        type: string
+        default: '1'
+        description: Attempt that produced the report
+permissions: {contents: write, actions: read}
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check the run and registered source tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.source_run }}
+          ATTEMPT: ${{ inputs.source_attempt }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ && "$ATTEMPT" =~ ^[0-9]+$ ]]
+          endpoint="repos/$GITHUB_REPOSITORY"
+          gh api "$endpoint/actions/runs/$RUN/attempts/$ATTEMPT" > /tmp/source-run.json
+          jq -e '.name=="Transfer experiment" and .status=="completed"' /tmp/source-run.json
+          [[ $(gh api "$endpoint/git/ref/tags/study-$RUN-$ATTEMPT" --jq .object.sha) == $(jq -r .head_sha /tmp/source-run.json) ]]
+      - name: Retrieve the report and source measurements
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.source_run }}
+        run: |
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -D inputs
+          mv "inputs/report-$RUN" publication
+          if [[ -f "inputs/evidence-$RUN/evidence.tar.gz" ]]; then
+            cp "inputs/evidence-$RUN/evidence.tar.gz" evidence.tar.gz
+          else
+            tar -czf evidence.tar.gz -C inputs .
+          fi
+      - name: Publish preserved data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.source_run }}
+          ATTEMPT: ${{ inputs.source_attempt }}
+        run: |
+          tag="study-$RUN-$ATTEMPT"
+          mode=$(jq -r .mode publication/results.json)
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" -R "$GITHUB_REPOSITORY" publication/* evidence.tar.gz --clobber
+          else
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "$mode series $RUN, attempt $ATTEMPT" --notes-file publication/README.md publication/* evidence.tar.gz
+          fi
