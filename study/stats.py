@@ -28,10 +28,10 @@ def paired(two,one,ops):
 
 def estimate_direct(records, ops, maximum, final=False):
     """Three prespecified looks. Stability is a stopping heuristic tested on independent holdout."""
+    records=sorted(records,key=lambda r:r["seed"])
     seeds=[r["seed"] for r in records]
     if len(seeds)!=len(set(seeds)):
         raise ValueError("Duplicate direct campaign")
-    records=sorted(records,key=lambda r:r["seed"])
     out={}
     for op in ops:
         cells=[r["operations"][op] for r in records]
@@ -51,7 +51,7 @@ def estimate_direct(records, ops, maximum, final=False):
             mid=n//2
             stable=abs(mean(vals[:mid])-mean(vals[mid:]))<=20 and max(vals)-min(vals)<=40
         out[op]={"delta":mean(vals) if identified else None,"identified":[lo,hi],
-            "simultaneous_95":cert,"stable":stable,"precision_certified":(cert[1]-cert[0])<=40}
+            "first_pair":vals[0],"simultaneous_95":cert,"stable":stable,"precision_certified":(cert[1]-cert[0])<=40}
     stop=final or len(records)>=maximum or (bool(records) and all(
         v.get("precision_certified",False) or v["stable"] for v in out.values()))
     return {"seeds":seeds,"operations":out,"stop":stop,"max_campaigns":maximum,

@@ -63,6 +63,8 @@ def report(root,out,systems,seeds,mode):
                     live=direct.get((system,load),{}).get("operations",{}).get(op,{})
                     point={"pbs":vals.get("delta"),"b0":cheap.get("delta"),"direct":live.get("delta")}
                     point["routing"]=pred.get("routing",{}).get(op,{}).get(load)
+                    point["graph_exact"]=model.get("graph_exact",{}).get(load)
+                    point["first_pair"]=live.get("first_pair")
                     row={"system":system,"seed":seed,"load":load,"operation":op,"observed":truth.get("delta"),
                         "observed_lo":truth.get("lo"),"observed_hi":truth.get("hi"),"model_status":model.get("status","missing"),
                         **point}
@@ -80,7 +82,7 @@ def report(root,out,systems,seeds,mode):
             for op in OPERATIONS[system]:
                 group=[r for r in rows if (r["system"],r["load"],r["operation"])==(system,load,op)]
                 answers={m:summary([r[m+"_error_lo"] for r in group if r["observed"] is not None and r[m] is not None])
-                         for m in ("pbs","b0","direct","routing")}
+                         for m in ("pbs","b0","direct","routing","graph_exact","first_pair")}
                 common=[r for r in group if r["observed"] is not None and r["pbs"] is not None and r["b0"] is not None]
                 delta=summary([r["pbs_error_lo"]-r["b0_error_lo"] for r in common])
                 groups.append({"system":system,"operation":op,"load":load,"planned":len(group),

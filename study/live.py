@@ -86,9 +86,13 @@ class Load:
         by_id={e["id"]:e for e in entries}
         if len(by_id)!=len(entries) or set(by_id)-{r["id"] for r in rows}:
             raise ValueError("Unexpected or duplicate logical attempt")
+        metrics=json.loads(summary.read_text()).get("metrics",{})
+        dropped=int(metrics.get("dropped_iterations",{}).get("count",0))
+        certified_drop=dropped>0 and dropped==len(rows)-len(entries)
         info={"system":self.system,"seed":self.seed,"role":self.role,"block":block,"rate":rate,
             "seconds":seconds,"started_at":start,"ended_at":time.time(),"deadline":deadline,
-            "offered":len(rows),"started":len(entries)}
+            "offered":len(rows),"started":len(entries),"generator_dropped":dropped,
+            "all_missing_certified_dropped":certified_drop}
         save(folder/"block.json",info)
         if not defer:
             self.reconcile(block)
@@ -104,7 +108,9 @@ class Load:
             audit={}
             (folder/"audit-error.txt").write_text(type(exc).__name__+": "+str(exc)[:300])
         save(folder/"audit.json",audit)
-        results=[{"id":r["id"],"op":r["op"],"outcome":classify(r,entries.get(r["id"]),audit),
+        meta=json.loads((folder/"block.json").read_text())
+        results=[{"id":r["id"],"op":r["op"],
+            "outcome":False if r["id"] not in entries and meta.get("all_missing_certified_dropped") else classify(r,entries.get(r["id"]),audit),
             "ack":entries.get(r["id"],{}).get("ack"),"effect":audit.get(r["id"],{}).get("effect"),
             "elapsed_ms":entries.get(r["id"],{}).get("elapsed_ms")} for r in rows]
         save(folder/"outcomes.json",results)

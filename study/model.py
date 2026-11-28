@@ -8,6 +8,7 @@ import time
 import yaml
 
 from .live import EVIDENCE, OPERATIONS, RUNTIME, save
+from .routing import graph_delta
 from .telemetry import CONTRACTS, bering_spans, witnesses
 
 
@@ -74,6 +75,7 @@ def build(system, seed, source, groups, health):
             binary("procrustes","analyze","--source","execution="+str(static.resolve()),"--goal",folder/"goal.json",
                 "--out-dir",folder/"preflight",log=log)
             values={}
+            closed_form={}
             for replicas in (2,1):
                 dest=folder/str(replicas)
                 dest.mkdir()
@@ -93,6 +95,9 @@ def build(system, seed, source, groups, health):
                 counts={s["id"]:s["replicas"] for s in model["services"]}
                 if target in counts and counts[target]!=replicas:
                     raise ValueError("replica overlay inconsistent")
+                if replicas==2:
+                    closed_form={name:graph_delta(entry,targets,model.get("edges",[]),target,h)
+                                 for name,h in health.items()}
                 pred={"type":"edge_aware","entry_service":entry,"mandatory_targets":targets,"edge_modes":["sync"]}
                 save(dest/"predicate.json",{"schema_version":"1.1","predicates":{op:pred}})
                 profiles=[]
@@ -108,7 +113,7 @@ def build(system, seed, source, groups, health):
                 report=json.loads((dest/"simulation/report.json").read_text())
                 values[replicas]={p["name"]:p["simulation"]["endpoint_availability"][endpoint] for p in report["profiles"]}
             result[op]={"status":"forecast","values":{load:{"two":values[2][load],"one":values[1][load],
-                "delta":1000*(values[2][load]-values[1][load])} for load in health},"witness":witness}
+                "delta":1000*(values[2][load]-values[1][load])} for load in health},"graph_exact":closed_form,"witness":witness}
         except (subprocess.SubprocessError,OSError,KeyError,ValueError) as e:
             result[op]={"status":"tool_error","reason":str(e)[:450]}
         save(folder/"result.json",result[op])

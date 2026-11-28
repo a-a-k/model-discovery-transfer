@@ -1,0 +1,16 @@
+name: Synthetic adapter smoke
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          bash scripts/pbs.sh
+          PYTHONPATH=. python tests/hosted_toolchain.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: {name: artificial-adapter, path: evidence/}

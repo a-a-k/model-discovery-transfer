@@ -7,11 +7,19 @@ import unittest
 
 from study.live import classify, save
 from study.report import report
+from study.routing import graph_delta
 from study.stats import estimate_direct, paired, metric_bounds
 from study.telemetry import operation_for, witnesses
 
 
 class Smoke(unittest.TestCase):
+    def test_closed_form_on_forty_services_with_and_without_a_bypass(self):
+        chain=[{"from":str(i),"to":str(i+1),"kind":"sync","blocking":True} for i in range(39)]
+        self.assertAlmostEqual(graph_delta("0",["39"],chain,"20",.8),160)
+        self.assertEqual(graph_delta("0",["39"],chain,"20",1),0)
+        chain.append({"from":"19","to":"21","kind":"sync","blocking":True})
+        self.assertEqual(graph_delta("0",["39"],chain,"20",.8),0)
+
     def test_lost_ack_duplicate_and_unknown(self):
         row={"id":"x","op":"deposit"}
         self.assertFalse(classify(row,{"ack":False},{"x":{"effect":True}}))
