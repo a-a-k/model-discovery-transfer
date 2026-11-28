@@ -12,6 +12,7 @@ from statistics import correlation, mean
 import time
 
 from . import costs
+from .combined_cost import assess
 from .combined_score import compare_forecasts, interval
 from .effort import human_effort
 from .live import OPERATIONS, save
@@ -629,7 +630,8 @@ def describe_report(matrix, matrix_sha, cells, sealed, sealed_sha):
                          "method": "Bonferroni-Hoeffding bounds over independent campaign means, propagated to paired errors.",
                          "identification": "Missing registered campaigns retain their full possible range. Average campaigns before absolute error."},
             "fault_ordering": {"status": "not_measured", "reason": "No predeclared release budget and independent matched edge-outage portfolio."},
-            "business_scope": {"search": "This G1234 search oracle checks train presence. Correct residual seat counts are unverified."}}
+            "business_scope": {"search": "This G1234 search oracle checks train presence. Correct residual seat counts are unverified.",
+                               "writes": "The deadline applies to the observed client receipt. Reconciliation checks the committed effect after the window."}}
 
 
 def fmt(value):
@@ -642,6 +644,13 @@ def fmt(value):
             return f"[{fmt(value['lo'])}, {fmt(value['hi'])}]"
         return "—"
     return f"{value:.3f}".rstrip("0").rstrip(".")
+
+
+def cost_minutes(value):
+    lo, hi = value["lo"], value["hi"]
+    if hi is None:
+        return f"≥ {fmt(lo)} (upper unknown)"
+    return fmt(lo) if lo == hi else f"[{fmt(lo)}, {fmt(hi)}]"
 
 
 def write_markdown(path, doc):
@@ -688,7 +697,16 @@ def write_markdown(path, doc):
     lines += ["", "## Effort and interpretation", "",
               f"Known runner minutes in this workflow: {fmt(measured['known_minutes'])}. Collection status: {measured['status']}. "
               f"The full economic verdict is **{doc['cost']['economic_verdict']}**. {doc['cost']['reason']}",
+              "", "| Strategy | Complete runner minutes | Complete engineer minutes | Runner minutes to first forecast batch | Runner minutes for remaining batches |",
+              "|---|---:|---:|---:|---:|"]
+    for method, item in doc["cost"]["methods"].items():
+        lines.append(f"| {method} | {cost_minutes(item['runner_minutes'])} | {cost_minutes(item['engineer_minutes'])} "
+                     f"| {cost_minutes(item['first_forecast_batch']['runner_minutes'])} "
+                     f"| {cost_minutes(item['remaining_forecast_batches']['runner_minutes'])} |")
+    lines += ["", f"Shared validation required {cost_minutes(doc['cost']['shared_validation']['runner_minutes'])} runner minutes. "
+              "One acquired batch can serve several operation and fault forecasts. Open upper bounds reflect unmeasured effort.",
               "", "The search oracle checks the presence of G1234. Remaining seat counts require a separate oracle. "
+              "The write deadline applies to the client receipt. The audit checks the effect after the window. "
               "Release-test ordering has no measured outcome in this portfolio.", "",
               "The JSON contains prospective forecasts, job records, historical personnel intervals, registered denominators, "
               "per-operation HTTP curves and signed bias at each count. The CSV holds separate direct and validation campaign records. "
@@ -728,10 +746,7 @@ def report(root, out, seal_path=None, ledger=LEDGER, environment=None):
     result = describe_report(matrix, matrix_sha, cells, sealed, sealed_sha)
     systems = {row["system"] for row in matrix["planned"]}
     effort = human_effort(ledger, sorted(systems)) if ledger and Path(ledger).is_file() else None
-    result["cost"] = {"runner": runner_costs(os.environ if environment is None else environment),
-                      "historical_human_effort": effort,
-                      "economic_verdict": "undetermined",
-                      "reason": "The historical personnel ledger and current job totals alone do not identify each strategy's full comparable cost, including shared acquisition and prior qualification."}
+    result["cost"] = assess(result, runner_costs(os.environ if environment is None else environment), effort, artifacts=root)
     out.mkdir(parents=True, exist_ok=True)
     save(out / "report.json", result)
     write_markdown(out / "report.md", result)

@@ -19,6 +19,9 @@ class CombinedReportTests(unittest.TestCase):
         self.root = Path(tmp.name) / "artifacts"
         self.out = Path(tmp.name) / "publication"
         self.row = {"system": "fineract", "footprint": "full", "replicas": 2, "profile": "hour"}
+        history = patch("study.combined_cost.historical_run", return_value=({"lo": 0, "hi": None}, []))
+        history.start()
+        self.addCleanup(history.stop)
 
     def plan(self, conditions=("k1",), direct=(101,), validation=(1, 2), extra=()):
         rows = [{**self.row, "condition": c} for c in conditions] + list(extra)
@@ -194,6 +197,29 @@ class CombinedReportTests(unittest.TestCase):
         curve = next(c for c in result["http_curves"] if c["operation"] == OPS[0] and c["method"] == "zero")
         self.assertEqual((curve["registered_points"], curve["identified_points"]), (2, 0))
         self.assertTrue(all(p["k"] is None for p in curve["points"]))
+
+    def test_hybrid_source_is_prospective_and_inconsistent_validation_receipts_are_visible(self):
+        self.plan()
+        self.add_pair("direct", 101, "k1", 200)
+        validation = self.add_pair("validation", 1, "k1", 0)
+        self.add_pair("validation", 2, "k1", 0)
+        file = self.forecast({"k1": 500})
+        doc = read(file)
+        doc["operations"][OPS[0]]["route_replay"] = doc["operations"][OPS[0]]["pbs"]
+        del doc["operations"][OPS[1]]["graph_exact"]
+        save(file, doc)
+        (file.parent / "forecast.sha256").write_text(digest(file) + "  forecast.json\n")
+        seal(self.root, self.root / "direct", now=20)
+        data = self.report()["rows"][0]["operations"]
+        self.assertEqual(data[OPS[0]]["forecasts"]["hybrid"]["source_method"], "route_replay")
+        self.assertEqual(data[OPS[1]]["forecasts"]["hybrid"]["source_method"], "direct")
+        meta = read(validation / "cell.json")
+        save(validation / "cell.json", {**meta, "direct_sha256": "wrong", "forecast_sha256": "wrong"})
+        affected = self.report()["rows"][0]
+        self.assertEqual(affected["observed_validation_campaigns"], 2)
+        self.assertFalse(affected["direct_points_prospective"])
+        self.assertEqual(affected["forecast_source"]["status"], "inconsistent_validation_forecast_checksum")
+        self.assertEqual(affected["operations"][OPS[0]]["forecasts"]["hybrid"]["source_method"], "zero")
 
     def test_job_minutes_include_failures_and_leave_open_durations_unknown(self):
         jobs = [{"id": 1, "name": "direct (1)", "status": "completed", "conclusion": "failure",
