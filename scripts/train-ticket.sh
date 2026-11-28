@@ -33,8 +33,16 @@ case "$1" in
     registry=$("${kc[@]}" get svc nacos -o jsonpath='{.spec.clusterIP}')
     curl --noproxy '*' -fsS --retry 45 --retry-all-errors --retry-delay 2 --max-time 4 "http://$registry:8848/nacos/v1/console/health/readiness"
     python scripts/train_manifest.py apps "$footprint" | kubectl -n transfer apply -f -
-    # Each pod must be available. Timeouts are infrastructure observations.
-    "${kc[@]}" wait --for=condition=Available deployment --all --timeout="${TT_READY_TIMEOUT:-26m}"
+    # A multi-object watch can exhaust its deadline just as the last deployments become available.
+    if ! "${kc[@]}" wait --for=condition=Available deployment --all --timeout="${TT_READY_TIMEOUT:-26m}"; then
+      "${kc[@]}" get deployment -o json --request-timeout=10s > evidence/deployment-wait-timeout.json
+      jq -e '.items | length > 0 and all(.[];
+        .status.observedGeneration == .metadata.generation and
+        .status.availableReplicas == .spec.replicas and
+        any(.status.conditions[]; .type == "Available" and .status == "True"))' \
+        evidence/deployment-wait-timeout.json >/dev/null
+      echo 'All deployments available in the Kubernetes snapshot immediately after the wait timed out.'
+    fi
     "${kc[@]}" rollout status deployment/ts-order-service --timeout=180s
     svcport=$("${kc[@]}" get svc ts-gateway-service -o jsonpath='{.spec.ports[0].port}')
     "${kc[@]}" port-forward svc/ts-gateway-service "18080:$svcport" >.run/forward.log 2>&1 &
