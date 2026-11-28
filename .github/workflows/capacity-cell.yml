@@ -1,0 +1,93 @@
+name: Independent healthy capacity cell
+on:
+  workflow_call:
+    inputs:
+      system: {required: true, type: string}
+      replicas: {required: true, type: number}
+      budget: {required: true, type: number}
+permissions: {contents: read}
+jobs:
+  explore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 195
+    outputs:
+      bracket: ${{ steps.candidate.outputs.bracket }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        if: inputs.system == 'fineract'
+        with:
+          path: .run/fineract.tar.gz
+          key: fineract-official-1.16.1-85fdb4b1
+      - name: Explore rates on the full healthy deployment
+        env:
+          SYSTEM: ${{ inputs.system }}
+          REPLICAS: ${{ inputs.replicas }}
+          BUDGET: ${{ inputs.budget }}
+        run: bash scripts/capacity-job.sh explore "$SYSTEM" "$REPLICAS" "$BUDGET"
+      - name: Capture failure diagnostics
+        if: failure()
+        env:
+          SYSTEM: ${{ inputs.system }}
+        run: |
+          mkdir -p evidence
+          timeout 30 bash "scripts/$SYSTEM.sh" status > evidence/failed-status.txt 2>&1 || true
+          timeout 30 bash "scripts/$SYSTEM.sh" logs > evidence/failed-runtime.log 2>&1 || true
+      - name: Seal original evidence
+        if: ${{ !cancelled() }}
+        run: (cd evidence && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0r sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: capacity-${{ inputs.system }}-${{ inputs.replicas }}-explore
+          path: evidence/
+          if-no-files-found: error
+      - id: candidate
+        if: ${{ !cancelled() }}
+        run: |
+          if [[ -f evidence/explore.json ]] && jq -e '.status == "bracket_observed" and .low != null and .high != null' evidence/explore.json >/dev/null; then
+            echo 'bracket=true' >> "$GITHUB_OUTPUT"
+          fi
+  confirm:
+    needs: explore
+    if: ${{ !cancelled() && needs.explore.outputs.bracket == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 195
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        if: inputs.system == 'fineract'
+        with:
+          path: .run/fineract.tar.gz
+          key: fineract-official-1.16.1-85fdb4b1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: capacity-${{ inputs.system }}-${{ inputs.replicas }}-explore
+          path: source
+      - name: Check the two candidate rates on a fresh deployment
+        env:
+          SYSTEM: ${{ inputs.system }}
+          REPLICAS: ${{ inputs.replicas }}
+          BUDGET: ${{ inputs.budget }}
+        run: |
+          (cd source && sha256sum -c --quiet SHA256SUMS)
+          bash scripts/capacity-job.sh confirm "$SYSTEM" "$REPLICAS" "$BUDGET" source/explore.json
+      - name: Capture failure diagnostics
+        if: failure()
+        env:
+          SYSTEM: ${{ inputs.system }}
+        run: |
+          mkdir -p evidence
+          timeout 30 bash "scripts/$SYSTEM.sh" status > evidence/failed-status.txt 2>&1 || true
+          timeout 30 bash "scripts/$SYSTEM.sh" logs > evidence/failed-runtime.log 2>&1 || true
+      - name: Seal original evidence
+        if: ${{ !cancelled() }}
+        run: (cd evidence && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0r sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: capacity-${{ inputs.system }}-${{ inputs.replicas }}-confirm
+          path: evidence/
+          if-no-files-found: error

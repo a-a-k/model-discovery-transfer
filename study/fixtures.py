@@ -63,6 +63,15 @@ class Fixtures:
             self.user = auth["userId"]
             self.headers["Authorization"] = "Bearer " + auth["token"]
             self.date = (dt.date.today() + dt.timedelta(days=7)).isoformat()
+            self.ticket_pool = []
+
+    def register_ticket_user(self, index):
+        username = "capacity" + key(f"{self.namespace}/{index}")[:18]
+        password = key(f"{self.namespace}/password/{index}")
+        self.ticket("POST", "/api/v1/userservice/users/register", {"userName":username,"password":password,
+            "gender":1,"documentType":1,"documentNum":key(username)[:18],"email":username+"@example.invalid"})
+        auth = self.ticket("POST", "/api/v1/users/login", {"username":username,"password":password})
+        return auth["userId"], "Bearer " + auth["token"]
 
     def fin(self, path, body):
         return request("POST", FIN + path, self.headers, body)["resourceId"]
@@ -80,7 +89,7 @@ class Fixtures:
             raise ValueError(f"{path} rejected: {answer.get('msg')}")
         return answer["data"]
 
-    def item(self, op, tag, travel_date=None):
+    def item(self, op, tag, travel_date=None, customer=None):
         row = {"id": key(tag), "trace": hashlib.sha256(("trace/"+tag).encode()).hexdigest()[:32],
             "op": op, "method": "POST"}
         if op == "read-account":
@@ -96,10 +105,16 @@ class Fixtures:
                 "endPlace":ROUTE["to"], "departureTime":travel_date or self.date})
         else:
             document = row["id"][:18]
-            data = self.ticket("POST", "/api/v1/contactservice/contacts", {"accountId":self.user,
+            user, authorization = customer or (self.user, self.headers["Authorization"])
+            headers = {**self.headers,"Authorization":authorization}
+            answer = request("POST", "/api/v1/contactservice/contacts", headers, {"accountId":user,
                 "name":"Study"+document[:8], "documentType":1, "documentNumber":document,"phoneNumber":"10000000000"})
-            row.update(path="/api/v1/preserveservice/preserve", document=document, user=self.user, trip=TRIP,
-                date=travel_date or self.date, body={"accountId":self.user,"contactsId":data["id"],"date":travel_date or self.date,
+            if answer.get("status") != 1:
+                raise ValueError("Train Ticket refused the reservation contact fixture")
+            if customer:
+                row["headers"]={"Authorization": authorization}
+            row.update(path="/api/v1/preserveservice/preserve", document=document, user=user, trip=TRIP,
+                date=travel_date or self.date, body={"accountId":user,"contactsId":answer["data"]["id"],"date":travel_date or self.date,
                     **ROUTE,"tripId":TRIP,"seatType":"3","assurance":"0","foodType":"0"})
         return row
 

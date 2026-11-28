@@ -1,0 +1,10 @@
+services:
+  api3:
+    extends:
+      file: compose.yaml
+      service: api2
+    environment:
+      FINERACT_NODE_ID: "3"
+  gateway:
+    volumes:
+      - ../../.run/haproxy-capacity.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro

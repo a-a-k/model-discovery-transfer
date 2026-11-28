@@ -27,8 +27,8 @@ class Registry:
             response=self.session.get(self.url,timeout=3)
             response.raise_for_status()
             records=csv.DictReader(io.StringIO(response.text.lstrip("# ")))
-            slots={r["svname"]:r["status"] for r in records if r["pxname"]=="applications" and r["svname"] in ("first","second")}
-            if len(slots)!=2:
+            slots={r["svname"]:r["status"] for r in records if r["pxname"]=="applications" and r["svname"] in ("first","second","third")}
+            if not {"first","second"} <= slots.keys():
                 raise ValueError("HAProxy statistics are missing configured API slots")
             return sum(s.split()[0]=="UP" for s in slots.values())
         response=self.session.get(self.url,params={"serviceName":"ts-order-service","healthyOnly":"true"},timeout=5)
@@ -37,9 +37,9 @@ class Registry:
         return len({(h["ip"],h["port"]) for h in hosts if h.get("enabled") and h.get("healthy")})
 
 
-def wait(system,expected):
+def wait(system,expected,timeout=120):
     registry=Registry(system)
-    deadline=time.monotonic()+120
+    deadline=time.monotonic()+timeout
     seen=0
     last=None
     while time.monotonic()<deadline:

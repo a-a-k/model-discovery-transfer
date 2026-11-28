@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 source "$(dirname "$0")/common.sh"
 dc=(docker compose -f deploy/fineract/compose.yaml)
+replicas=${3:-2}
+if [[ $1 == up && $replicas == 3 ]]; then
+  cp deploy/fineract/haproxy.cfg .run/haproxy-capacity.cfg
+  printf '  server third api3:8080\n' >> .run/haproxy-capacity.cfg
+  dc+=(-f deploy/fineract/capacity.yaml)
+fi
 ready() {
   local code
   for i in {1..180}; do
@@ -36,6 +42,7 @@ case "$1" in
     "${dc[@]}" up -d db collector api1 gateway
     ready
     "${dc[@]}" up -d api2
+    if [[ $replicas == 3 ]]; then "${dc[@]}" up -d api3; fi
     ;;
   one) "${dc[@]}" stop -t 2 api2; python -m study.readiness fineract 1 ;;
   two) "${dc[@]}" start api2 ;;
@@ -48,7 +55,7 @@ case "$1" in
 esac
 if [[ $1 == up || $1 == two ]]; then
   for i in {1..150}; do
-    if "${dc[@]}" exec -T api2 bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /fineract-provider/api/v1/offices HTTP/1.0\r\nAuthorization: Basic bWlmb3M6cGFzc3dvcmQ=\r\nFineract-Platform-TenantId: default\r\n\r\n" >&3; read -r line <&3; [[ "$line" == *" 200 "* ]]'; then python -m study.readiness fineract 2; exit 0; fi
+    if "${dc[@]}" exec -T api2 bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /fineract-provider/api/v1/offices HTTP/1.0\r\nAuthorization: Basic bWlmb3M6cGFzc3dvcmQ=\r\nFineract-Platform-TenantId: default\r\n\r\n" >&3; read -r line <&3; [[ "$line" == *" 200 "* ]]'; then python -m study.readiness fineract "$replicas"; exit 0; fi
     sleep 3
   done
   exit 1

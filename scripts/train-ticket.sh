@@ -5,6 +5,7 @@ kc=(kubectl -n transfer)
 case "$1" in
   up)
     footprint=${2:-full}
+    replicas=${3:-2}
     checkout_subject train_ticket .run/train-ticket
     mkdir -p .run/telemetry
     chmod 777 .run/telemetry
@@ -32,7 +33,7 @@ case "$1" in
     "${kc[@]}" exec deploy/tsdb -- mysql -uts -pstudy-only ts -NBe 'select 1'
     registry=$("${kc[@]}" get svc nacos -o jsonpath='{.spec.clusterIP}')
     curl --noproxy '*' -fsS --retry 45 --retry-all-errors --retry-delay 2 --max-time 4 "http://$registry:8848/nacos/v1/console/health/readiness"
-    python scripts/train_manifest.py apps "$footprint" | kubectl -n transfer apply -f -
+    python scripts/train_manifest.py apps "$footprint" --order-replicas "$replicas" | kubectl -n transfer apply -f -
     # A multi-object watch can exhaust its deadline just as the last deployments become available.
     if ! "${kc[@]}" wait --for=condition=Available deployment --all --timeout="${TT_READY_TIMEOUT:-26m}"; then
       "${kc[@]}" get deployment -o json --request-timeout=10s > evidence/deployment-wait-timeout.json
@@ -47,7 +48,7 @@ case "$1" in
     svcport=$("${kc[@]}" get svc ts-gateway-service -o jsonpath='{.spec.ports[0].port}')
     "${kc[@]}" port-forward svc/ts-gateway-service "18080:$svcport" >.run/forward.log 2>&1 &
     echo $! > .run/forward.pid
-    python -m study.readiness train-ticket 2
+    python -m study.readiness train-ticket "$replicas"
     for i in {1..60}; do curl -s -o /dev/null --max-time 2 http://127.0.0.1:18080/ && exit 0; sleep 2; done
     exit 1
     ;;

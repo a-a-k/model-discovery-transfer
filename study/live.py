@@ -52,31 +52,34 @@ class Load:
         self.namespace=key(label)
         self.fixtures=Fixtures(system,self.namespace)
 
-    def prepare(self, block, count):
+    def prepare(self, block, count, *, travel_date=None, until=None):
         read,write=OPERATIONS[self.system]
         ops=[write if i%5==4 else read for i in range(count)]
         random.Random(f"{self.seed}/{block}").shuffle(ops)
-        travel_date=None
-        if self.system=="train-ticket" and block in ("two","one"):
+        if travel_date is None and self.system=="train-ticket" and block in ("two","one"):
             offset=(int(block=="one")+(self.seed//2)%2)%2
             travel_date=(dt.date.fromisoformat(self.fixtures.date)+dt.timedelta(days=offset)).isoformat()
-        elif self.system=="train-ticket" and block.startswith("startup-"):
+        elif travel_date is None and self.system=="train-ticket" and block.startswith("startup-"):
             travel_date=(dt.date.fromisoformat(self.fixtures.date)+dt.timedelta(days=10)).isoformat()
+        pool_users=getattr(self.fixtures,"ticket_pool",[])
+        customers={i:pool_users[n%len(pool_users)] for n,i in enumerate(i for i,op in enumerate(ops) if op==write)} if pool_users else {}
         def build(pair):
             i,op=pair
-            return self.fixtures.item(op,f"{self.namespace}/{block}/{i}",travel_date)
+            if until is not None and time.monotonic()>=until:
+                raise TimeoutError("Fixture preparation exhausted its time budget")
+            return self.fixtures.item(op,f"{self.namespace}/{block}/{i}",travel_date,customers.get(i))
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
             return list(pool.map(build,enumerate(ops)))
 
-    def run(self, block, seconds, rate, deadline, rows=None, defer=False):
+    def run(self, block, seconds, rate, deadline, rows=None, defer=False, *, instrumentation=None):
         count=max(5, round(seconds*rate))
         rows=self.prepare(block,count) if rows is None else rows
         folder=EVIDENCE/"blocks"/block
         folder.mkdir(parents=True,exist_ok=False)
         config=RUNTIME/f"{block}.json"
         save(config,{"rows":rows,"settings":{"base":BASE,"headers":self.fixtures.headers,
-            "seconds":seconds,"deadline":deadline}})
-        public=[{k:v for k,v in r.items() if k not in ("body","path")} for r in rows]
+            "seconds":seconds,"deadline":deadline,**(instrumentation or {})}})
+        public=[{k:v for k,v in r.items() if k not in ("body","path","headers")} for r in rows]
         save(folder/"offered.json",public)
         log=(folder/"client.jsonl").resolve()
         summary=folder/"k6-summary.json"
@@ -87,19 +90,28 @@ class Load:
                 "study/load.js"],capture_output=True,text=True,timeout=seconds+deadline+45)
         finally:
             config.unlink(missing_ok=True)
-        if job.returncode:
+        if job.returncode and not instrumentation:
             raise RuntimeError(f"k6 failed ({job.returncode}): {job.stderr[-1800:]}")
-        entries=[json.loads(line) for line in log.read_text().splitlines() if line.strip().startswith("{")] if log.exists() else []
+        events=read_client_events(log)
+        entries=[e for e in events if e.get("event")!="start"]
+        starts=[e for e in events if e.get("event")=="start"] if instrumentation else entries
         by_id={e["id"]:e for e in entries}
-        if len(by_id)!=len(entries) or set(by_id)-{r["id"] for r in rows}:
+        start_ids={e["id"] for e in starts}
+        if (len(by_id)!=len(entries) or len(start_ids)!=len(starts) or set(by_id)-start_ids
+                or start_ids-{r["id"] for r in rows}):
             raise ValueError("Unexpected or duplicate logical attempt")
-        metrics=json.loads(summary.read_text()).get("metrics",{})
+        metrics=json.loads(summary.read_text()).get("metrics",{}) if summary.is_file() or not instrumentation else {}
         dropped=int(metrics.get("dropped_iterations",{}).get("count",0))
-        certified_drop=dropped>0 and dropped==len(rows)-len(entries)
+        certified_drop=dropped>0 and dropped==len(rows)-len(starts)
         info={"system":self.system,"seed":self.seed,"role":self.role,"block":block,"rate":rate,
             "seconds":seconds,"started_at":start,"ended_at":time.time(),"deadline":deadline,
-            "offered":len(rows),"started":len(entries),"generator_dropped":dropped,
+            "offered":len(rows),"started":len(starts),"generator_dropped":dropped,
             "all_missing_certified_dropped":certified_drop}
+        if instrumentation:
+            info.update(completed=len(entries),vus=metrics.get("vus",{}),vus_max=metrics.get("vus_max",{}),
+                        instrumentation=instrumentation,generator_exit=job.returncode)
+            if job.returncode:
+                (folder/"generator-error.txt").write_text(job.stderr[-1800:],encoding="utf-8")
         save(folder/"block.json",info)
         if not defer:
             self.reconcile(block)
@@ -108,7 +120,9 @@ class Load:
     def reconcile(self, block):
         folder=EVIDENCE/"blocks"/block
         rows=json.loads((folder/"offered.json").read_text())
-        entries={e["id"]:e for e in map(json.loads,(folder/"client.jsonl").read_text().splitlines())} if (folder/"client.jsonl").exists() else {}
+        events=read_client_events(folder/"client.jsonl")
+        entries={e["id"]:e for e in events if e.get("event")!="start"}
+        starts={e["id"] for e in events if e.get("event")=="start"}
         meta=json.loads((folder/"block.json").read_text())
         def capture(label):
             try:
@@ -127,11 +141,15 @@ class Load:
             "minimum_final_time":horizon,"final_started":final_at,"final_completed":time.time()})
         save(folder/"audit.json",audit)
         results=[{"id":r["id"],"op":r["op"],
-            "outcome":False if r["id"] not in entries and meta.get("all_missing_certified_dropped") else classify(r,entries.get(r["id"]),audit),
+            "outcome":False if r["id"] not in entries and r["id"] not in starts and meta.get("all_missing_certified_dropped") else classify(r,entries.get(r["id"]),audit),
             "ack":entries.get(r["id"],{}).get("ack"),"effect":audit.get(r["id"],{}).get("effect"),
             "elapsed_ms":entries.get(r["id"],{}).get("elapsed_ms")} for r in rows]
         save(folder/"outcomes.json",results)
         return results
+
+
+def read_client_events(path):
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip().startswith("{")] if path.exists() else []
 
 
 if __name__=="__main__":

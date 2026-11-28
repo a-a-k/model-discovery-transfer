@@ -3,11 +3,11 @@ import exec from 'k6/execution';
 import { SharedArray } from 'k6/data';
 
 const fixtures = new SharedArray('attempts', () => JSON.parse(open(__ENV.INPUT)).rows);
-const settings = JSON.parse(open(__ENV.INPUT)).settings;
+const settings = new SharedArray('settings', () => [JSON.parse(open(__ENV.INPUT)).settings])[0];
 export const options = {
   scenarios: { traffic: {executor:'constant-arrival-rate', rate:fixtures.length,
-    timeUnit:settings.seconds+'s', duration:settings.seconds+'s', preAllocatedVUs:12,
-    maxVUs:64, gracefulStop:(settings.deadline+2)+'s'} },
+    timeUnit:settings.seconds+'s', duration:settings.seconds+'s', preAllocatedVUs:settings.preallocated || 12,
+    maxVUs:settings.max_vus || 64, gracefulStop:(settings.deadline+2)+'s'} },
   discardResponseBodies: false
 };
 
@@ -33,11 +33,13 @@ export default function () {
   const i = exec.scenario.iterationInTest;
   if (i >= fixtures.length) return;
   const row = fixtures[i];
-  const start = Date.now();
-  const headers=Object.assign({},settings.headers,{
+  const headers=Object.assign({},settings.headers,row.headers,{
     traceparent:'00-'+row.trace+'-'+row.id.substring(0,16)+'-01',
     'X-Experiment-Request-Id':row.id
   });
+  const start = Date.now();
+  if (settings.record_starts) console.log(JSON.stringify({event:'start',id:row.id,index:i,op:row.op,started_ms:start,
+    scenario_start_ms:exec.scenario.startTime,planned_offset_ms:i*settings.seconds*1000/fixtures.length}));
   const response=http.request(row.method,settings.base+row.path,
     row.body ? JSON.stringify(row.body) : null, {headers:headers,timeout:settings.deadline+'s',
       redirects:0,tags:{name:row.op}});
@@ -50,5 +52,6 @@ export default function () {
     if (row.op==='deposit' && valid) receipt=String(body.resourceId);
   } catch (_) { valid=false; }
   console.log(JSON.stringify({id:row.id,index:i,op:row.op,trace:row.trace,started_ms:start,
+    ...(settings.record_starts ? {event:'finish',finished_ms:start+elapsed,timed_out:response.error_code===1050} : {}),
     elapsed_ms:elapsed,status:response.status,ack:valid && elapsed<=settings.deadline*1000,receipt:receipt,reason:reason}));
 }

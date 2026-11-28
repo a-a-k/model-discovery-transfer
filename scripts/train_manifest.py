@@ -61,7 +61,7 @@ def infrastructure():
         ["--config=/study/collector.yaml"])
 
 
-def applications(footprint):
+def applications(footprint, order_replicas=2):
     apps = [obj for obj in yaml.safe_load_all((ROOT/"sw_deploy.yaml.sample").read_text()) if obj]
     names = {obj["metadata"]["name"] for obj in apps}
     selected = names if footprint == "full" else SLICE
@@ -76,7 +76,7 @@ def applications(footprint):
         if name not in selected:
             continue
         if name == "ts-order-service":
-            obj["spec"]["replicas"] = 2
+            obj["spec"]["replicas"] = order_replicas
         c = obj["spec"]["template"]["spec"]["containers"][0]
         for ref in c.get("envFrom", []):
             if "secretRef" in ref:
@@ -97,6 +97,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("part", choices=["infra","apps"])
     parser.add_argument("footprint", choices=["full","slice"])
+    parser.add_argument("--order-replicas",type=int,choices=[2,3],default=2)
     args = parser.parse_args()
-    items = list(infrastructure() if args.part == "infra" else applications(args.footprint))
+    items = list(infrastructure() if args.part == "infra" else applications(args.footprint,args.order_replicas))
     print(json.dumps({"apiVersion":"v1","kind":"List","items":items}))

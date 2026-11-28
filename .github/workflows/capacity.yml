@@ -1,0 +1,115 @@
+name: Healthy capacity qualification
+run-name: Healthy capacity / ${{ inputs.budget_minutes }} min per deployment
+on:
+  workflow_dispatch:
+    inputs:
+      budget_minutes:
+        description: Setup and measurement time per deployment (15 to 180 minutes)
+        type: number
+        default: 65
+permissions: {contents: read}
+jobs:
+  register:
+    runs-on: ubuntu-24.04
+    permissions: {contents: write}
+    steps:
+      - name: Register the source revision while current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUDGET: ${{ inputs.budget_minutes }}
+        run: |
+          [[ "$BUDGET" =~ ^[0-9]+$ ]] && (( BUDGET >= 15 && BUDGET <= 180 ))
+          tag="capacity-$GITHUB_RUN_ID"
+          endpoint="repos/$GITHUB_REPOSITORY/git"
+          if ! gh api "$endpoint/ref/tags/$tag" --silent 2>/dev/null; then
+            gh api --method POST "$endpoint/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          fi
+          [[ $(gh api "$endpoint/ref/tags/$tag" --jq .object.sha) == "$GITHUB_SHA" ]]
+  measure:
+    needs: register
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [fineract, train-ticket]
+        replicas: [2, 3]
+    uses: ./.github/workflows/capacity-cell.yml
+    with:
+      system: ${{ matrix.system }}
+      replicas: ${{ matrix.replicas }}
+      budget: ${{ inputs.budget_minutes }}
+  report:
+    needs: [register, measure]
+    if: ${{ !cancelled() && needs.register.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions: {contents: read, actions: read}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: capacity-*-*-*
+          path: inputs
+      - name: Assemble four rows and retain original evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          mkdir -p inputs publication
+          for directory in inputs/capacity-*-*-*; do
+            if [[ -d "$directory" ]]; then (cd "$directory" && sha256sum -c --quiet SHA256SUMS); fi
+          done
+          python -m study.capacity_report
+          cat publication/README.md >> "$GITHUB_STEP_SUMMARY"
+          cp protocol/capacity.md publication/protocol.md
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" > publication/actions-jobs.json
+          tar -czf publication/evidence.tar.gz -C inputs .
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg sha "$GITHUB_SHA" \
+            '{source_run:$run,report_attempt:$attempt,source_sha:$sha}' > publication/source.json
+          (cd publication && sha256sum README.md capacity.json capacity.csv protocol.md evidence.tar.gz source.json actions-jobs.json > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: capacity-publication-${{ github.run_id }}
+          path: publication/
+          if-no-files-found: error
+  publish:
+    needs: report
+    runs-on: ubuntu-24.04
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: capacity-publication-${{ github.run_id }}
+          path: publication
+      - name: Publish the verified capacity evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="capacity-$GITHUB_RUN_ID"
+          endpoint="repos/$GITHUB_REPOSITORY"
+          (cd publication && sha256sum -c SHA256SUMS)
+          jq -e --arg run "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA" '.source_run==$run and .source_sha==$sha' publication/source.json
+          [[ $(gh api "$endpoint/git/ref/tags/$tag" --jq .object.sha) == "$GITHUB_SHA" ]]
+          if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease \
+              --title "Healthy capacity qualification $GITHUB_RUN_ID" --notes-file publication/README.md
+          fi
+          release_url=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json apiUrl --jq .apiUrl)
+          gh api "$release_url/assets" > /tmp/capacity-assets.json
+          for path in publication/*; do
+            asset=$(basename "$path")
+            if jq -e --arg asset "$asset" 'any(.[]; .name == $asset)' /tmp/capacity-assets.json >/dev/null; then
+              digest=$(jq -r --arg asset "$asset" '.[] | select(.name == $asset) | .digest' /tmp/capacity-assets.json)
+              [[ "$digest" == "sha256:$(sha256sum "$path" | cut -d ' ' -f 1)" ]]
+            else
+              gh release upload "$tag" -R "$GITHUB_REPOSITORY" "$path"
+            fi
+          done
+          gh api "$release_url/assets" > /tmp/capacity-assets.json
+          for path in publication/*; do
+            asset=$(basename "$path")
+            digest=$(jq -r --arg asset "$asset" '.[] | select(.name == $asset) | .digest' /tmp/capacity-assets.json)
+            [[ "$digest" == "sha256:$(sha256sum "$path" | cut -d ' ' -f 1)" ]]
+          done
+          if [[ $(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft) == true ]]; then
+            gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false
+          fi
