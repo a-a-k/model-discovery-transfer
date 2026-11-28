@@ -1,0 +1,123 @@
+"""A GitHub-only, open-arrival workload and its independent audit."""
+import argparse
+import concurrent.futures
+import json
+import math
+import os
+from pathlib import Path
+import random
+import subprocess
+import time
+
+from .fixtures import BASE, Fixtures, key
+
+EVIDENCE = Path("evidence")
+RUNTIME = Path(".run")
+OPERATIONS = {"fineract": ("read-account","deposit"), "train-ticket": ("search","reserve")}
+
+
+def save(path, value):
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(json.dumps(value,indent=2,allow_nan=False)+"\n",encoding="utf-8")
+
+
+def require_actions():
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        raise SystemExit("Live observations are collected only in GitHub Actions.")
+
+
+def classify(row, measured, audit):
+    if measured is None:
+        return None
+    if not measured["ack"]:
+        return False
+    if row["op"] not in ("deposit","reserve"):
+        return True
+    proof=audit.get(row["id"],{})
+    effect=proof.get("effect")
+    if effect is None:
+        return None
+    if row["op"] == "deposit" and proof.get("receipt") != measured.get("receipt"):
+        return False
+    return effect
+
+
+class Load:
+    def __init__(self, system, seed, role):
+        require_actions()
+        self.system, self.seed, self.role = system, seed, role
+        subprocess.run(["bash","scripts/tools.sh"],check=True)
+        label=f"{system}/{seed}/{role}/{os.getenv('GITHUB_RUN_ID')}/{os.getenv('GITHUB_RUN_ATTEMPT')}"
+        self.namespace=key(label)
+        self.fixtures=Fixtures(system,self.namespace)
+
+    def prepare(self, block, count):
+        read,write=OPERATIONS[self.system]
+        ops=[write if i%5==4 else read for i in range(count)]
+        random.Random(f"{self.seed}/{block}").shuffle(ops)
+        def build(pair):
+            i,op=pair
+            return self.fixtures.item(op,f"{self.namespace}/{block}/{i}")
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            return list(pool.map(build,enumerate(ops)))
+
+    def run(self, block, seconds, rate, deadline, rows=None, defer=False):
+        count=max(5, round(seconds*rate))
+        rows=self.prepare(block,count) if rows is None else rows
+        folder=EVIDENCE/"blocks"/block
+        folder.mkdir(parents=True,exist_ok=False)
+        config=RUNTIME/f"{block}.json"
+        save(config,{"rows":rows,"settings":{"base":BASE,"headers":self.fixtures.headers,
+            "seconds":seconds,"deadline":deadline}})
+        public=[{k:v for k,v in r.items() if k not in ("body","path")} for r in rows]
+        save(folder/"offered.json",public)
+        log=(folder/"client.jsonl").resolve()
+        summary=folder/"k6-summary.json"
+        start=time.time()
+        try:
+            job=subprocess.run([str((RUNTIME/"k6").resolve()),"run","--quiet","--log-format","raw",
+                "--console-output",str(log),"--summary-export",str(summary),"-e",f"INPUT={config.resolve()}",
+                "study/load.js"],capture_output=True,text=True,timeout=seconds+deadline+45)
+        finally:
+            config.unlink(missing_ok=True)
+        if job.returncode:
+            raise RuntimeError(f"k6 failed ({job.returncode}): {job.stderr[-1800:]}")
+        entries=[json.loads(line) for line in log.read_text().splitlines() if line.strip().startswith("{")] if log.exists() else []
+        by_id={e["id"]:e for e in entries}
+        if len(by_id)!=len(entries) or set(by_id)-{r["id"] for r in rows}:
+            raise ValueError("Unexpected or duplicate logical attempt")
+        info={"system":self.system,"seed":self.seed,"role":self.role,"block":block,"rate":rate,
+            "seconds":seconds,"started_at":start,"ended_at":time.time(),"deadline":deadline,
+            "offered":len(rows),"started":len(entries)}
+        save(folder/"block.json",info)
+        if not defer:
+            self.reconcile(block)
+        return info
+
+    def reconcile(self, block):
+        folder=EVIDENCE/"blocks"/block
+        rows=json.loads((folder/"offered.json").read_text())
+        entries={e["id"]:e for e in map(json.loads,(folder/"client.jsonl").read_text().splitlines())} if (folder/"client.jsonl").exists() else {}
+        try:
+            audit=self.fixtures.audit(rows)
+        except (subprocess.SubprocessError, ValueError) as exc:
+            audit={}
+            (folder/"audit-error.txt").write_text(type(exc).__name__+": "+str(exc)[:300])
+        save(folder/"audit.json",audit)
+        results=[{"id":r["id"],"op":r["op"],"outcome":classify(r,entries.get(r["id"]),audit),
+            "ack":entries.get(r["id"],{}).get("ack"),"effect":audit.get(r["id"],{}).get("effect"),
+            "elapsed_ms":entries.get(r["id"],{}).get("elapsed_ms")} for r in rows]
+        save(folder/"outcomes.json",results)
+        return results
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser()
+    parser.add_argument("action",choices=["qualify"])
+    parser.add_argument("--system",required=True,choices=OPERATIONS)
+    args=parser.parse_args()
+    test=Load(args.system,0,"qualification")
+    test.run("qualification",10,1,10)
+    results=json.loads((EVIDENCE/"blocks/qualification/outcomes.json").read_text())
+    if not all(r["outcome"] is True for r in results):
+        raise SystemExit("Healthy operation qualification failed; see public client and SQL evidence")
