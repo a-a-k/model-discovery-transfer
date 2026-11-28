@@ -50,6 +50,7 @@ jobs:
               cp "inputs/evidence-$RUN/evidence.tar.gz" evidence.tar.gz
             else
               tar -czf evidence.tar.gz -C inputs .
+              touch legacy-reconstructed-evidence
             fi
           fi
       - name: Publish preserved data
@@ -70,7 +71,34 @@ jobs:
                 continue
               fi
               digest=$(jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty' /tmp/current-release.json)
-              if [[ "$digest" == sha256:* ]]; then
+              if [[ "$asset" == evidence.tar.gz && -f legacy-reconstructed-evidence ]]; then
+                gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$asset" -D "$already_published"
+                python - "$already_published/$asset" <<'PY'
+          import hashlib
+          from pathlib import Path
+          import sys
+          import tarfile
+
+          root = Path("inputs")
+          expected = {}
+          for file in root.rglob("*"):
+              if file.is_file():
+                  with file.open("rb") as stream:
+                      expected[file.relative_to(root).as_posix()] = hashlib.file_digest(stream, "sha256").hexdigest()
+          with tarfile.open(sys.argv[1], "r:gz") as archive:
+              for member in archive:
+                  if member.isdir():
+                      continue
+                  if not member.isfile():
+                      sys.exit(f"Unexpected member in released evidence: {member.name}")
+                  with archive.extractfile(member) as stream:
+                      digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                  if expected.pop(member.name.removeprefix("./"), None) != digest:
+                      sys.exit(f"Released evidence differs at {member.name}")
+          if expected:
+              sys.exit("Released evidence is missing source artifact files.")
+          PY
+              elif [[ "$digest" == sha256:* ]]; then
                 [[ "$digest" == "sha256:$(sha256sum "$path" | cut -d ' ' -f 1)" ]] || {
                   echo "Existing release asset has different content: $asset" >&2
                   exit 1
