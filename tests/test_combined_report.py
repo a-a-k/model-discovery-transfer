@@ -1,11 +1,13 @@
 import csv
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from study.combined_report import digest, read, read_pair, registration, report, runner_costs, seal
+from study.combined_report import REPOSITORY, digest, read, read_pair, registration, report, runner_costs, seal
 from study.combined_score import interval
+from study.declared_fineract import forecast as from_manifest
 from study.live import OPERATIONS, save
 
 
@@ -64,6 +66,22 @@ class CombinedReportTests(unittest.TestCase):
 
     def report(self, explicit=None):
         return report(self.root, self.out, explicit, environment={})
+
+    def declared(self, when=12, change=None):
+        paths = {"composition": REPOSITORY / "deploy/fineract/compose.yaml", "routing": REPOSITORY / "deploy/fineract/haproxy.cfg"}
+        def lf_hash(path):
+            return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        doc = {"schema_version": 1, "registered_at": when, "source_sha": "a" * 40, "registration_commit": "b" * 40,
+               "source_run": "7", "source_attempt": 1, "policy": "declared_fineract_then_hybrid", "fallback": "hybrid",
+               "operations": ["deposit", "read-account"], "policy_sha256": lf_hash(REPOSITORY / "study/declared_fineract.py"),
+               "configuration_sha256": {k: lf_hash(p) for k, p in paths.items()},
+               "predictions": {"2": {"k1": from_manifest("fineract", 2, "k1", **paths)}}}
+        if change:
+            change(doc)
+        file = self.root / "control/declared-registration.json"
+        save(file, doc)
+        file.with_suffix(".sha256").write_text(digest(file) + "  declared-registration.json\n")
+        return file
 
     def test_blind_seal_reuses_one_forecast_and_averages_masks_before_error(self):
         self.plan()
@@ -220,6 +238,51 @@ class CombinedReportTests(unittest.TestCase):
         self.assertFalse(affected["direct_points_prospective"])
         self.assertEqual(affected["forecast_source"]["status"], "inconsistent_validation_forecast_checksum")
         self.assertEqual(affected["operations"][OPS[0]]["forecasts"]["hybrid"]["source_method"], "zero")
+
+    def test_registered_manifest_control_is_scored_without_a_pbs_acquisition(self):
+        self.plan()
+        folder = self.root / "technical-forecast"
+        save(folder / "cell.json", {**self.row, "condition": "healthy", "seed": 9001, "role": "forecast", "status": "unresolved",
+                                    "started_at": 1, "finished_at": 10, "source_sha": "a" * 40, "source_run": "7", "source_attempt": "1"})
+        slots = [{"id": key, "service": name} for key, name in
+                 [("api1", "fineract"), ("api2", "fineract"), ("gateway", "gateway"), ("db", "db")]]
+        save(folder / "inventory.json", {**self.row, "slots": slots})
+        self.add_pair("validation", 1, "k1", 500)
+        self.add_pair("validation", 2, "k1", 500)
+        self.assertNotIn("declared_hybrid", self.report()["portfolio_versus_pbs"])
+        self.declared()
+        result = self.report()
+        methods = result["rows"][0]["operations"][OPS[0]]["forecasts"]
+        self.assertEqual(methods["declared_hybrid"]["source_method"], "declared_fineract")
+        self.assertEqual((methods["declared_hybrid"]["healthy_http"], methods["declared_hybrid"]["fault_http"],
+                          methods["declared_hybrid"]["harm_per_1000"]), (1, .5, 500))
+        self.assertIsNone(methods["pbs"]["harm_per_1000"])
+        self.assertEqual(result["rows"][0]["workload"]["forecasts"]["declared_hybrid"]["fault_http"], .5)
+        self.assertEqual(result["portfolio_versus_pbs"]["declared_hybrid"]["mae_per_1000"]["point"], 0)
+        self.assertEqual(result["declared_registration"]["scope"], "separate_registration_on_same_heldout_campaigns")
+        for alter, reason in [
+            (lambda d: d["configuration_sha256"].update(routing="bad"), "frozen_routing_sha256_mismatch"),
+            (lambda d: d.update(source_attempt=2), "frozen_source_identity_mismatch"),
+            (lambda d: d["predictions"]["2"]["k1"].update(availability=.99), "prospective_numeric_table_mismatch"),
+        ]:
+            self.declared(change=alter)
+            candidate = self.report()["rows"][0]["operations"][OPS[0]]["forecasts"]["declared_hybrid"]
+            self.assertEqual((candidate["source_method"], candidate["declaration_reason"]), ("zero", reason))
+        self.declared(when=35)
+        late = self.report()
+        self.assertEqual(late["portfolio_versus_pbs"]["declared_hybrid"]["point_forecasts"], 0)
+        self.assertFalse(late["declared_registration"]["precedes_observed_validation"])
+
+    def test_separately_frozen_policy_uses_the_original_hybrid_on_train_ticket(self):
+        train = {**self.row, "system": "train-ticket", "profile": "segment", "condition": "k1", "status": "unresolved"}
+        self.plan(conditions=[], extra=[train])
+        self.declared()
+        row = self.report()["rows"][0]
+        for data in row["operations"].values():
+            base, other = (data["forecasts"][m] for m in ("hybrid", "declared_hybrid"))
+            self.assertEqual(other["source_method"], base["source_method"])
+            self.assertEqual(other["harm_per_1000"], base["harm_per_1000"])
+            self.assertEqual(other["policy_branch"], "hybrid_fallback")
 
     def test_job_minutes_include_failures_and_leave_open_durations_unknown(self):
         jobs = [{"id": 1, "name": "direct (1)", "status": "completed", "conclusion": "failure",

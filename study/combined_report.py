@@ -22,10 +22,10 @@ from .stats import estimate_direct
 KEY = ("system", "footprint", "replicas", "profile", "condition")
 STRUCTURAL = ("pbs", "historical", "graph_exact", "route_replay", "zero")
 DIRECT = ("direct", "direct_shrunk", "first_pair")
-METHODS = STRUCTURAL + DIRECT + ("hybrid",)
 HARM = (-1000, 1000)
 RATE = (0, 1)
 LEDGER = Path(__file__).resolve().parents[1] / "costs/human-effort.csv"
+REPOSITORY = Path(__file__).resolve().parents[1]
 
 
 def read(path):
@@ -255,6 +255,66 @@ def find_seal(root, matrix_sha, explicit=None):
     return next(iter(found.items()), (None, None))
 
 
+def declared_registration(root, explicit=None):
+    paths = [Path(explicit)] if explicit else sorted(root.rglob("declared-registration.json"))
+    unique = {}
+    for path in paths:
+        if not verified(path, path.with_suffix(".sha256")):
+            raise ValueError("Missing or invalid checksum for the declared control registration")
+        unique[digest(path)] = read(path)
+    if len(unique) > 1:
+        raise ValueError("Multiple distinct declared-control registrations")
+    if not unique:
+        return None
+    sha, doc = next(iter(unique.items()))
+    return {"sha256": sha, "receipt": doc}
+
+
+def declared_contract(registration, row, entry, first_validation, clock_known):
+    from .declared_fineract import forecast
+
+    if row["system"] != "fineract":
+        return None, "outside_fineract_contract"
+    doc = registration["receipt"]
+    registered_at = number(doc.get("registered_at"))
+    if (doc.get("schema_version") != 1 or doc.get("policy") != "declared_fineract_then_hybrid"
+            or doc.get("fallback") != "hybrid" or set(doc.get("operations", [])) != {"read-account", "deposit"}
+            or not re.fullmatch(r"[0-9a-f]{40}", str(doc.get("source_sha", "")))):
+        return None, "unrecognized_policy_or_source"
+    if not clock_known or registered_at is None or first_validation is not None and registered_at > first_validation:
+        return None, "registration_not_verified_before_validation"
+    if not entry:
+        return None, "no_forecast_deployment_inventory"
+    meta, folder = entry
+    if doc["source_sha"] != meta.get("source_sha") or any(
+            doc.get(k) is not None and str(doc[k]) != str(meta.get(k)) for k in ("source_run", "source_attempt")):
+        return None, "frozen_source_identity_mismatch"
+    end = number(meta.get("finished_at"))
+    if end is None or first_validation is not None and end > first_validation:
+        return None, "inventory_not_verified_before_validation"
+    files = {"composition": REPOSITORY / "deploy/fineract/compose.yaml",
+             "routing": REPOSITORY / "deploy/fineract/haproxy.cfg"}
+    hashes = dict(doc.get("configuration_sha256") or {})
+    checked = {**files, "policy": REPOSITORY / "study/declared_fineract.py"}
+    hashes["policy"] = doc.get("policy_sha256")
+    for name, path in checked.items():
+        if not path.is_file() or hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest() != hashes.get(name):
+            return None, "frozen_" + name + "_sha256_mismatch"
+    inv = folder / "inventory.json"
+    if not inv.is_file():
+        return None, "unavailable_physical_inventory"
+    try:
+        value = forecast(row["system"], row["replicas"], row["condition"], **files, inventory=read(inv))
+    except (TypeError, KeyError, ValueError):
+        return None, "unverified_physical_inventory"
+    if value is None:
+        return None, "declared_contract_inapplicable"
+    frozen = doc.get("predictions", {}).get(str(row["replicas"]), {}).get(row["condition"])
+    if not frozen or any(frozen.get(k) != value[k] for k in ("availability", "harm_per_1000", "policy", "evidence", "status")):
+        return None, "prospective_numeric_table_mismatch"
+    return frozen, "declared_contract"
+
+
 def outcome_summary(values, limits, family):
     identification = average(values, limits)
     n = len(values)
@@ -377,7 +437,8 @@ def workload_predictions(model, by_op, direct, direct_valid):
     if min(weights) <= 0:
         raise ValueError("The registered HTTP mix must include both operations")
     result = {}
-    for method in (*STRUCTURAL, "hybrid"):
+    hybrids = [m for m in ("hybrid", "declared_hybrid") if m in next(iter(by_op.values()))["forecasts"]]
+    for method in (*STRUCTURAL, *hybrids):
         sides = {}
         for side in ("healthy_http", "fault_http"):
             rates = [record["forecasts"][method][side] for record in by_op.values()]
@@ -387,8 +448,9 @@ def workload_predictions(model, by_op, direct, direct_valid):
     for method, field in (("direct", "workload_http"), ("first_pair", "first_workload_http")):
         pooled = direct.get(field, {}) if direct_valid and not direct.get("continue", True) else {}
         result[method] = {f"{arm}_http": (pooled.get(arm) or {}).get("point") for arm in ("healthy", "fault")}
-    if all(data["forecasts"]["hybrid"]["source_method"] == "direct" for data in by_op.values()):
-        result["hybrid"] = dict(result["direct"])
+    for method in hybrids:
+        if all(data["forecasts"][method]["source_method"] == "direct" for data in by_op.values()):
+            result[method] = dict(result["direct"])
     return result
 
 
@@ -476,13 +538,16 @@ def runner_costs(environment):
 
 def accuracy_table(rows, reference):
     campaigns, sampling = {}, {}
-    predictions = {method: {} for method in METHODS}
+    first = next(iter(rows[0]["operations"].values()))["forecasts"]
+    predictions = {method: {} for method in first}
     for row in rows:
         for op, data in row["operations"].items():
             case = canonical([*case_key(row), op])
             campaigns[case] = data["campaign_harm_per_1000"]
             sampling[case] = [data["business_harm_per_1000"]["simultaneous_95"]]
-            for method in METHODS:
+            if data["forecasts"].keys() != predictions.keys():
+                raise ValueError("Different methods were scored on the registered portfolio")
+            for method in predictions:
                 predictions[method][case] = data["forecasts"][method]["harm_per_1000"]
     identified = compare_forecasts(campaigns, predictions, reference)["methods"]
     uncertainty = compare_forecasts(sampling, predictions, reference)["methods"]
@@ -523,11 +588,20 @@ def attach_http_bias(data):
             forecast[arm + "_model_minus_live"] = bias(forecast[field], data[field]["identification"])
 
 
-def describe_report(matrix, matrix_sha, cells, sealed, sealed_sha):
+def describe_report(matrix, matrix_sha, cells, sealed, sealed_sha, declared=None):
     seeds = matrix["validation_seeds"]
     starts = [number(meta.get("started_at")) for (role, _, _), (meta, _) in cells.items() if role == "validation"]
     clock_known = all(t is not None for t in starts)
     first_validation = min(starts) if starts and clock_known else None
+    if declared:
+        receipt = declared["receipt"]
+        timestamp = number(receipt.get("registered_at"))
+        if matrix.get("source_run") and str(receipt.get("source_run")) != str(matrix["source_run"]):
+            raise ValueError("Declared-control registration names a different experiment")
+        registered_on_time = clock_known and timestamp is not None and (first_validation is None or timestamp <= first_validation)
+        declared = {**declared, "precedes_observed_validation": registered_on_time,
+                    "scope": "registered_with_campaign_source" if receipt.get("registration_commit") == receipt.get("source_sha")
+                    else "separate_registration_on_same_heldout_campaigns"}
     prospective = bool(sealed and clock_known and not sealed["continue"] and
                        number(sealed.get("frozen_at")) is not None and
                        (first_validation is None or sealed["frozen_at"] <= first_validation))
@@ -580,12 +654,31 @@ def describe_report(matrix, matrix_sha, cells, sealed, sealed_sha):
                                                if r.get("source_run") is not None or "forecast_sha256" in r):
             model = {"healthy_http_baseline": model.get("healthy_http_baseline", {})} if model_source.get("healthy_baseline", {}).get("status") == "sealed" else {}
             model_source = {**model_source, "status": "inconsistent_validation_forecast_checksum"}
+        declared_value, declared_reason = None, None
+        if declared:
+            declared_value, declared_reason = declared_contract(
+                declared, registered, cells.get(("forecast", key[:-1], None)), first_validation, clock_known)
+            if declared_value and any(rec.get("source_sha") != declared["receipt"].get("source_sha") for rec in receipts
+                                      if rec.get("source_run") is not None or rec.get("source_sha") is not None):
+                declared_value, declared_reason = None, "validation_source_identity_mismatch"
         ops = {}
         for op in OPERATIONS[key[0]]:
             outcomes = [pair_harm(pair, op) for pair in observed]
             ops[op] = {"business_harm_per_1000": outcome_summary(outcomes, HARM, family),
                        "campaign_harm_per_1000": outcomes,
                        "forecasts": op_predictions(model, model_source, op, key[-1], direct, direct_valid)}
+            if declared:
+                if not declared["precedes_observed_validation"]:
+                    numeric = point_rec(status="unverified_prevalidation_registration", source_method=None, policy_branch="not_prospective")
+                elif declared_value is not None and op in ("read-account", "deposit"):
+                    numeric = point_rec(declared_value["harm_per_1000"], 1, declared_value["availability"],
+                                        status=declared_value["status"], source_method="declared_fineract",
+                                        policy_branch="declared", policy=declared_value["policy"],
+                                        evidence=declared_value["evidence"])
+                else:
+                    numeric = {**ops[op]["forecasts"]["hybrid"], "policy_branch": "hybrid_fallback",
+                               "declaration_reason": declared_reason}
+                ops[op]["forecasts"]["declared_hybrid"] = numeric
             for arm in ("healthy", "fault"):
                 ops[op][arm + "_http"] = outcome_summary([pair_rate(p, arm, op) for p in observed], RATE, family)
             attach_http_bias(ops[op])
@@ -599,7 +692,7 @@ def describe_report(matrix, matrix_sha, cells, sealed, sealed_sha):
             if detail and (detail.get("k", k), detail.get("total_slots", slots)) != (k, slots):
                 raise ValueError("Frozen forecast and live inventory use different physical failure counts")
             detail.update(k=k, total_slots=slots, achieved_fraction=k / slots)
-        rows.append({**detail, **registered,
+        rows.append({**detail, **registered, **({"declared_rule_status": declared_reason} if declared else {}),
                      "forecast_source": model_source, "direct_decision": direct.get("decision", "missing"),
                      "direct_seeds": direct.get("seeds", []), "direct_points_prospective": direct_valid and bool(direct),
                      "validation_seal_receipts": sum(r.get("direct_sha256") == sealed_sha for r in receipts if sealed_sha),
@@ -619,7 +712,8 @@ def describe_report(matrix, matrix_sha, cells, sealed, sealed_sha):
             "provenance": {"sealed_direct_sha256": sealed_sha, "direct_frozen_at": sealed.get("frozen_at") if sealed else None,
                            "first_validation_at": first_validation, "validation_starts_known": clock_known,
                            "completed_direct_seal_precedes_validation": prospective, "unregistered_ignored": extras},
-            "direct_seal": sealed, "coverage_and_accuracy": group_results(rows),
+            "direct_seal": sealed, **({"declared_registration": declared} if declared else {}),
+            "coverage_and_accuracy": group_results(rows),
             "direct_stopping": "Prespecified historical 20/40 stability heuristic. Validation uses the external 10 per 1,000 design tolerance.",
             "hybrid_selection": "By operation and condition, use the first numeric harm forecast in route_replay, graph_exact, direct, zero. Outcomes cannot select the source.",
             "portfolio_versus_direct": accuracy_table(rows, "direct"),
@@ -683,6 +777,15 @@ def write_markdown(path, doc):
         lines.append(f"| {method} | {item['point_forecasts']}/{item['registered_operations_conditions']} "
                      f"| {item['observed_on_forecast_support']} | {fmt(item['mae_per_1000'])} "
                      f"| {fmt(item['mae_per_1000_simultaneous_95'])} | {fmt(item['reference_minus_method_mae'])} |")
+    if "declared_registration" in doc:
+        counts = sum(data["forecasts"]["declared_hybrid"]["policy_branch"] == "declared"
+                     for row in doc["rows"] for data in row["operations"].values())
+        declared = doc["declared_registration"]
+        lines += ["", f"The declared-control registration supplies a structural forecast in {counts} operation–condition "
+                  "cells from the verified Fineract gateway, database and API contract. It uses the original hybrid in the "
+                  "other cells. The deadline and committed business result are independently measured. "
+                  f"Registration scope `{declared['scope']}`, timestamp check `{declared['precedes_observed_validation']}`, "
+                  f"SHA-256 `{declared['sha256']}`."]
     lines += ["", "## HTTP transfer", "",
               "Random-outage curves use each distinct positive failure count once. The observed point is the mean across "
               "independent deployments at that count. Pearson correlation requires at least three identified count levels "
@@ -738,12 +841,12 @@ def write_campaigns(path, records):
                 writer.writerow(row)
 
 
-def report(root, out, seal_path=None, ledger=LEDGER, environment=None):
+def report(root, out, seal_path=None, ledger=LEDGER, environment=None, declared_path=None):
     root, out = Path(root), Path(out)
     matrix, matrix_sha = registration(root)
     cells = cell_index(root, {"forecast", "direct", "validation"})
     sealed_sha, sealed = find_seal(root, matrix_sha, seal_path)
-    result = describe_report(matrix, matrix_sha, cells, sealed, sealed_sha)
+    result = describe_report(matrix, matrix_sha, cells, sealed, sealed_sha, declared_registration(root, declared_path))
     systems = {row["system"] for row in matrix["planned"]}
     effort = human_effort(ledger, sorted(systems)) if ledger and Path(ledger).is_file() else None
     result["cost"] = assess(result, runner_costs(os.environ if environment is None else environment), effort, artifacts=root)
@@ -765,12 +868,14 @@ def main():
     freeze.add_argument("--through", type=int, default=0, help="Registered direct look already launched, including missing sidecars")
     publish.add_argument("--seal", type=Path, help="Final direct.json when staged seals are retained")
     publish.add_argument("--ledger", type=Path, default=LEDGER)
+    publish.add_argument("--declared-registration", type=Path,
+                         help="Independently frozen declared-registration.json and sibling SHA-256")
     args = parser.parse_args()
     if args.command == "seal":
         result = seal(args.input, args.out, through=args.through)
         print("continue=" + str(result["continue"]).lower())
     else:
-        report(args.input, args.out, args.seal, args.ledger)
+        report(args.input, args.out, args.seal, args.ledger, declared_path=args.declared_registration)
 
 
 if __name__ == "__main__":
