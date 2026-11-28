@@ -22,7 +22,8 @@ class RailArchiveTests(unittest.TestCase):
                 "prewarm_seconds": 2.0, "preflight_seconds": 0.2, "fixture_preparation_seconds": 3.0,
                 "measurement": {"ticket_users": 2, "unique_reservation_contacts": 2,
                     "operations": {"search": {"correct_by_2s": 1, "offered": 4},
-                                   "reserve": {"correct_by_2s": 0, "offered": 1}}}})
+                                   "reserve": {"correct_by_2s": 0, "offered": 1}},
+                    "schedule": {"observed_start_rate": 19.828658283819262}}})
             write_json(folder / "job.json", {"system": "train-ticket", "phase": "rail", "replicas": 2,
                 "status": "completed", "run_id": 12, "run_attempt": 1, "source_sha": "a"*40, "exit": 0})
             block = folder / "blocks" / "load-1"
@@ -39,6 +40,7 @@ class RailArchiveTests(unittest.TestCase):
             write_json(block / "block.json", {"offered": 3, "started": 3, "generator_dropped": 0,
                                                 "ticket_users": 2, "unique_reservation_contacts": 2})
             row = summarize_case(folder, "g822-115-29s")
+            self.assertAlmostEqual(row["raw_evidence_summary"]["observed_start_rate"], 19.828658283819262)
             groups = row["raw_evidence_summary"]["reservation_sql_exactly_once_by_client_timing"]["groups"]
             self.assertEqual((groups["timed_out"]["exactly_one_correct_order"], groups["timed_out"]["started"]), (1, 1))
             self.assertEqual((groups["non_timeout_finish"]["zero_or_invalid"], groups["non_timeout_finish"]["started"]), (1, 1))

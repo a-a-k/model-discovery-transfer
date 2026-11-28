@@ -87,16 +87,19 @@ def summarize_case(root, case):
         events = read_client_events(folder / "client.jsonl")
         starts = [event for event in events if event.get("event") == "start"]
         write_audit = _reservation_audit(folder, offered)
+        measurement = rail.get("measurement", {})
         raw = {
             "block": json.loads((folder / "block.json").read_text(encoding="utf-8"))
                 if (folder / "block.json").is_file() else None,
-            "operations": rail.get("measurement", {}).get("operations", {}),
+            "operations": measurement.get("operations", {}),
+            "observed_start_rate": measurement.get("schedule", {}).get("observed_start_rate"),
             "reservation_sql_exactly_once_by_client_timing": write_audit,
             "actual_started": len({event["id"] for event in starts}),
             "observed_preload": _prewarm(root),
         }
     else:
         offered, raw = [], {"block": None, "operations": {},
+                            "observed_start_rate": None,
                             "reservation_sql_exactly_once_by_client_timing": None,
                             "actual_started": 0, "observed_preload": _prewarm(root)}
     measured = rail.get("measurement") or {}
@@ -145,8 +148,9 @@ def collect(input_root, output, run_id, attempt, source_sha, artifact_index):
             item = operations.get(name)
             return f"{item['correct_by_2s']}/{item['offered']}" if item else "—"
         if block:
-            starts = (f"{block.get('started')}/{block.get('offered')} at "
-                      f"{block.get('started_per_second')} ops/s ({block.get('generator_dropped')} drops)")
+            observed = raw.get("observed_start_rate")
+            rate = f"{observed:.4f} ops/s" if isinstance(observed, (float, int)) else "rate unavailable"
+            starts = f"{block.get('started')}/{block.get('offered')} at {rate} ({block.get('generator_dropped')} drops)"
             customers = f"{data.get('ticket_users')} / {data.get('unique_reservation_contacts')}"
         elif data.get("status") in ("deployment_failed", "deployment_time_budget", "setup_failed"):
             starts, customers = "no traffic", "0 / 0"

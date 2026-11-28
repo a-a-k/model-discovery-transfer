@@ -91,23 +91,97 @@ jobs:
           fi
           release_url=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json apiUrl --jq .apiUrl)
           gh api "$release_url/assets" > "$RUNNER_TEMP/rail-release-assets.json"
+          report_mismatch=false
+          for asset in README.md rail.json; do
+            if jq -e --arg asset "$asset" 'any(.[]; .name == $asset)' "$RUNNER_TEMP/rail-release-assets.json" >/dev/null; then
+              old=$(jq -r --arg asset "$asset" '.[] | select(.name == $asset) | .digest' \
+                "$RUNNER_TEMP/rail-release-assets.json")
+              new="sha256:$(sha256sum "publication/$asset" | cut -d ' ' -f 1)"
+              if [[ "$old" != "$new" ]]; then report_mismatch=true; fi
+            fi
+          done
+          if [[ "$report_mismatch" == true ]]; then
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          output = Path("publication")
+          note = ("# Correction supplement v2\n\nThe original README.md and rail.json release assets are preserved "
+                  "with their original digests. The earlier README reported `None ops/s` because it read a rate from "
+                  "the aggregate block record, which does not contain that field. This correction uses the observed "
+                  "start rate from the original `measurement.schedule.observed_start_rate`; no raw artifacts or outcomes "
+                  "were changed.\n\n")
+          (output / "README-correction-v2.md").write_text(note + (output / "README.md").read_text(encoding="utf-8"),
+                                                          encoding="utf-8")
+          report = json.loads((output / "rail.json").read_text(encoding="utf-8"))
+          report["correction"] = {"version": 2, "preserves_original_assets": True,
+              "observed_rate_source": "original measurement.schedule.observed_start_rate",
+              "raw_evidence_changed": False}
+          (output / "rail-correction-v2.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n",
+                                                           encoding="utf-8")
+          PY
+            (cd publication && sha256sum README-correction-v2.md rail-correction-v2.json > correction-v2-SHA256SUMS)
+          fi
+          original_digests=$(jq -c '[.[] | {name,digest}] | sort_by(.name)' "$RUNNER_TEMP/rail-release-assets.json")
+          preserve_existing_evidence=false
           for path in publication/*; do
             asset=$(basename "$path")
+            if [[ "$asset" == README-correction-v2.md || "$asset" == rail-correction-v2.json ||
+                  "$asset" == correction-v2-SHA256SUMS ]]; then
+              continue
+            fi
             if jq -e --arg asset "$asset" 'any(.[]; .name == $asset)' "$RUNNER_TEMP/rail-release-assets.json" >/dev/null; then
               digest=$(jq -r --arg asset "$asset" '.[] | select(.name == $asset) | .digest' \
                 "$RUNNER_TEMP/rail-release-assets.json")
-              [[ "$digest" == "sha256:$(sha256sum "$path" | cut -d ' ' -f 1)" ]]
+              new_digest="sha256:$(sha256sum "$path" | cut -d ' ' -f 1)"
+              if [[ "$digest" != "$new_digest" ]]; then
+                if [[ "$asset" == README.md || "$asset" == rail.json || "$asset" == SHA256SUMS ]]; then
+                  [[ "$report_mismatch" == true ]]
+                elif [[ "$asset" == evidence.tar.gz ]]; then
+                  source_artifacts=$(jq -r '.[] | select(.name == "source-artifacts.json") | .digest' \
+                    "$RUNNER_TEMP/rail-release-assets.json")
+                  source_artifacts_new="sha256:$(sha256sum publication/source-artifacts.json | cut -d ' ' -f 1)"
+                  [[ "$source_artifacts" == "$source_artifacts_new" ]]
+                  preserve_existing_evidence=true
+                else
+                  false
+                fi
+              fi
             else
               gh release upload "$tag" -R "$GITHUB_REPOSITORY" "$path"
             fi
           done
+          if [[ "$report_mismatch" == true ]]; then
+            for path in publication/README-correction-v2.md publication/rail-correction-v2.json publication/correction-v2-SHA256SUMS; do
+              asset=$(basename "$path")
+              if jq -e --arg asset "$asset" 'any(.[]; .name == $asset)' "$RUNNER_TEMP/rail-release-assets.json" >/dev/null; then
+                digest=$(jq -r --arg asset "$asset" '.[] | select(.name == $asset) | .digest' \
+                  "$RUNNER_TEMP/rail-release-assets.json")
+                [[ "$digest" == "sha256:$(sha256sum "$path" | cut -d ' ' -f 1)" ]]
+              else
+                gh release upload "$tag" -R "$GITHUB_REPOSITORY" "$path"
+              fi
+            done
+          fi
           gh api "$release_url/assets" > "$RUNNER_TEMP/rail-release-assets.json"
+          after_digests=$(jq -c --argjson original "$original_digests" '
+            [.[] | select(.name as $name | any($original[]; .name == $name)) | {name,digest}] | sort_by(.name)' \
+            "$RUNNER_TEMP/rail-release-assets.json")
+          [[ "$original_digests" == "$after_digests" ]]
           for path in publication/*; do
             asset=$(basename "$path")
+            if [[ "$asset" == README.md || "$asset" == rail.json || "$asset" == SHA256SUMS ]]; then
+              continue
+            fi
+            if [[ "$asset" == evidence.tar.gz && "$preserve_existing_evidence" == true ]]; then
+              continue
+            fi
             digest=$(jq -r --arg asset "$asset" '.[] | select(.name == $asset) | .digest' \
               "$RUNNER_TEMP/rail-release-assets.json")
             [[ "$digest" == "sha256:$(sha256sum "$path" | cut -d ' ' -f 1)" ]]
           done
+          notes=publication/README.md
+          if [[ "$report_mismatch" == true ]]; then notes=publication/README-correction-v2.md; fi
+          gh release edit "$tag" -R "$GITHUB_REPOSITORY" --notes-file "$notes"
           if [[ $(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft) == true ]]; then
             gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false
           fi
