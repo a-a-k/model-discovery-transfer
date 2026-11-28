@@ -1,0 +1,51 @@
+name: Close the cost ledger of a completed combined run
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        type: string
+        required: true
+        description: Completed combined experiment with a published release
+      source_attempt:
+        type: number
+        default: 1
+        description: Release attempt
+permissions: {contents: write, actions: read}
+jobs:
+  close:
+    runs-on: ubuntu-24.04
+    env:
+      RUN: ${{ inputs.source_run }}
+      ATTEMPT: ${{ inputs.source_attempt }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - name: Read verified original evidence and closed job durations
+        run: |
+          [[ "$RUN" =~ ^[1-9][0-9]*$ && "$ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          tag="combined-$RUN-$ATTEMPT"
+          mkdir -p source artifacts supplements
+          gh api "$repo/actions/runs/$RUN/attempts/$ATTEMPT" > source/run.json
+          jq -e '.status == "completed" and .path == ".github/workflows/combined.yml"' source/run.json
+          [[ $(gh api "$repo/git/ref/tags/$tag" --jq .object.sha) == $(jq -r .head_sha source/run.json) ]]
+          gh api "$repo/releases/tags/$tag" > source/release.json
+          expected=$(jq -er '.assets[] | select(.name == "case-receipts.tar.gz") | .digest | select(test("^sha256:[a-f0-9]{64}$"))' source/release.json)
+          gh release download "$tag" --pattern case-receipts.tar.gz --dir source
+          echo "${expected#sha256:}  source/case-receipts.tar.gz" | sha256sum -c
+          python -c "import tarfile; tarfile.open('source/case-receipts.tar.gz').extractall('artifacts',filter='data')"
+          for file in artifacts/case-*/SHA256SUMS; do
+            if [[ -f "$file" ]]; then (cd "$(dirname "$file")" && sha256sum -c --quiet SHA256SUMS); fi
+          done
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          GITHUB_RUN_ID="$RUN" GITHUB_RUN_ATTEMPT="$ATTEMPT" python -m study.combined_report report --input artifacts --out closed
+          base="closed-cost-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          jq --arg code "$GITHUB_SHA" --arg tag "$tag" --arg evidence "$expected" \
+            '{source_tag:$tag, analysis_sha:$code, original_evidence_digest:$evidence, economic_assessment:.cost}' closed/report.json > "supplements/$base.json"
+          jq -e '.economic_assessment.runner.status == "complete" and (.economic_assessment | has("comparisons") or has("comparators") or has("strategy_costs"))' "supplements/$base.json"
+          cp closed/report.md "supplements/$base.md"
+          cat closed/report.md >> "$GITHUB_STEP_SUMMARY"
+          gh release upload "$tag" "supplements/$base.json" "supplements/$base.md"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: closed-costs, path: supplements/, if-no-files-found: error}
