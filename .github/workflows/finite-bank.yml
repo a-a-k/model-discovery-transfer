@@ -1,0 +1,99 @@
+name: Fineract four-mask follow-up at 138.89 operations per second
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  register:
+    runs-on: ubuntu-24.04
+    permissions: {contents: write, actions: read}
+    outputs:
+      direct: ${{ steps.lock.outputs.direct }}
+      validation: ${{ steps.lock.outputs.validation }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - name: Pin this run's source before measurements
+        run: |
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/finite-bank-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -f sha="$GITHUB_SHA" --silent
+      - name: Lock the original predictions and both independent cohorts
+        id: lock
+        run: |
+          mkdir -p source
+          gh release download combined-46161294624-1 --repo a-a-k/model-discovery-transfer --dir source \
+            --pattern case-receipts.tar.gz --pattern declared-registration.json --pattern closed-cost-46163669323-1.json
+          python -m pip install --quiet requests==2.32.3 pyyaml==6.0.2
+          python -m study.finite_bank register --input source --out frozen
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: finite-registration, path: frozen/, if-no-files-found: error}
+  direct:
+    needs: register
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.register.outputs.direct) }}
+    uses: ./.github/workflows/finite-bank-arm.yml
+    with: {cell: '${{ matrix.id }}', role: direct}
+  seal:
+    needs: [register, direct]
+    if: always() && !cancelled() && needs.register.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: finite-registration, path: frozen}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {pattern: 'arm-direct-*', path: measurements}
+      - name: Freeze all direct estimates before validation
+        run: |
+          mkdir -p measurements
+          for f in measurements/arm-*/SHA256SUMS; do
+            if [[ -f "$f" ]]; then (cd "$(dirname "$f")" && sha256sum -c --quiet SHA256SUMS); fi
+          done
+          python -m pip install --quiet requests==2.32.3 pyyaml==6.0.2
+          python -m study.finite_bank seal --input measurements --registration frozen/registration.json --out sealed
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: finite-direct, path: sealed/, if-no-files-found: error}
+  validation:
+    needs: [register, seal]
+    if: always() && !cancelled() && needs.seal.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.register.outputs.validation) }}
+    uses: ./.github/workflows/finite-bank-arm.yml
+    with: {cell: '${{ matrix.id }}', role: validation}
+  publish:
+    needs: [register, seal, validation]
+    if: always() && !cancelled() && needs.seal.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions: {contents: write, actions: read}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: finite-registration, path: frozen}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: finite-direct, path: frozen}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {pattern: 'arm-*', path: measurements}
+      - name: Compute the equal-mask outcome and preserve each independent observation
+        run: |
+          mkdir -p measurements
+          for f in measurements/arm-*/SHA256SUMS; do
+            if [[ -f "$f" ]]; then (cd "$(dirname "$f")" && sha256sum -c --quiet SHA256SUMS); fi
+          done
+          python -m pip install --quiet requests==2.32.3 pyyaml==6.0.2
+          python -m study.finite_bank report --input measurements --registration frozen/registration.json --direct frozen/direct.json --out publication
+          cp frozen/* publication/
+          tar -czf publication/arm-evidence.tar.gz -C measurements .
+          cat publication/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: finite-bank-publication, path: publication/, if-no-files-found: error}
+      - name: Publish the separate follow-up on its own immutable source tag
+        run: |
+          tag="finite-bank-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" --verify-tag --prerelease --title "Fineract four-mask follow-up $GITHUB_RUN_ID" \
+            --notes-file publication/report.md publication/*

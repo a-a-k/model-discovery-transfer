@@ -1,0 +1,48 @@
+name: Measure one Fineract census arm
+on:
+  workflow_call:
+    inputs:
+      cell: {type: string, required: true}
+      role: {type: string, required: true}
+permissions: {contents: read, actions: read}
+jobs:
+  measure:
+    name: finite-bank-${{ inputs.cell }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CELL_ID: ${{ inputs.cell }}
+      ROLE: ${{ inputs.role }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: .run/fineract.tar.gz
+          key: fineract-official-1.16.1-85fdb4b1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: finite-registration, path: frozen}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.role == 'validation'
+        with: {name: finite-direct, path: frozen}
+      - name: Run the registered single window on this fresh runner
+        run: |
+          python -m pip install --quiet requests==2.32.3 pyyaml==6.0.2
+          flags=()
+          if [[ "$ROLE" == validation ]]; then flags+=(--direct frozen/direct.json); fi
+          python -u -m study.finite_bank_run --registration frozen/registration.json --cell "$CELL_ID" "${flags[@]}"
+      - name: Preserve the measured window and any technical failure
+        if: always() && !cancelled()
+        run: |
+          mkdir -p receipts evidence
+          if [[ -f evidence/result.json ]]; then cp evidence/result.json receipts/result.json; fi
+          { uname -sr; nproc; free -m; df -h /; } > evidence/runner.txt
+          tar -czf "receipts/raw-$CELL_ID.tar.gz" -C evidence .
+          (cd receipts && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && !cancelled()
+        with:
+          name: arm-${{ inputs.cell }}
+          path: receipts/
+          if-no-files-found: error
+          compression-level: 0
