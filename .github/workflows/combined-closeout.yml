@@ -10,6 +10,10 @@ on:
         type: number
         default: 1
         description: Release attempt
+      registration_run:
+        type: string
+        default: ''
+        description: Separate prospectively timestamped control if registered after the source workflow was dispatched
 permissions: {contents: write, actions: read}
 jobs:
   close:
@@ -17,6 +21,7 @@ jobs:
     env:
       RUN: ${{ inputs.source_run }}
       ATTEMPT: ${{ inputs.source_attempt }}
+      CONTROL_RUN: ${{ inputs.registration_run }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -35,6 +40,14 @@ jobs:
           gh release download "$tag" --pattern case-receipts.tar.gz --dir source
           echo "${expected#sha256:}  source/case-receipts.tar.gz" | sha256sum -c
           python -c "import tarfile; tarfile.open('source/case-receipts.tar.gz').extractall('artifacts',filter='data')"
+          if [[ -n "$CONTROL_RUN" ]]; then
+            [[ "$CONTROL_RUN" =~ ^[1-9][0-9]*$ ]]
+            gh api "$repo/actions/runs/$CONTROL_RUN" --jq 'select(.path == ".github/workflows/declared-registration.yml" and .conclusion == "success") | .id' | grep -Fx "$CONTROL_RUN"
+            gh run download "$CONTROL_RUN" --name "declared-registration-$RUN-$ATTEMPT" --dir artifacts/registered-control
+            (cd artifacts/registered-control && sha256sum -c --quiet declared-registration.sha256)
+            jq -e --arg run "$RUN" --argjson attempt "$ATTEMPT" '.source_run == $run and .source_attempt == $attempt' artifacts/registered-control/declared-registration.json
+            cp artifacts/registered-control/declared-registration.* supplements/
+          fi
           for file in artifacts/case-*/SHA256SUMS; do
             if [[ -f "$file" ]]; then (cd "$(dirname "$file")" && sha256sum -c --quiet SHA256SUMS); fi
           done
@@ -47,5 +60,12 @@ jobs:
           cp closed/report.md "supplements/$base.md"
           cat closed/report.md >> "$GITHUB_STEP_SUMMARY"
           gh release upload "$tag" "supplements/$base.json" "supplements/$base.md"
+          if [[ -n "$CONTROL_RUN" ]]; then
+            for f in supplements/declared-registration.*; do
+              asset=$(basename "$f")
+              remote=$(gh api "$repo/releases/tags/$tag" | jq -r --arg asset "$asset" '.assets[]|select(.name==$asset)|.digest')
+              if [[ -z "$remote" ]]; then gh release upload "$tag" "$f"; else [[ "$remote" == "sha256:$(sha256sum "$f" | cut -d " " -f 1)" ]]; fi
+            done
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: closed-costs, path: supplements/, if-no-files-found: error}
