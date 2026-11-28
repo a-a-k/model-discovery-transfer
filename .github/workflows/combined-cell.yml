@@ -1,0 +1,73 @@
+name: One combined study deployment
+on:
+  workflow_call:
+    inputs:
+      cell: {type: string, required: true}
+      seal: {type: string, default: ''}
+permissions: {contents: read, actions: read}
+jobs:
+  experiment:
+    name: ${{ fromJSON(inputs.cell).artifact }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    env:
+      CELL: ${{ inputs.cell }}
+      KUBECONFIG: ${{ github.workspace }}/.run/kubeconfig
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - name: Record the registered job before setup
+        run: |
+          mkdir -p evidence
+          jq -n --argjson cell "$CELL" --argjson start "$(date +%s)" --arg sha "$GITHUB_SHA" \
+            '$cell + {started_at:$start,source_sha:$sha,status:"setup_incomplete"}' > evidence/cell.json
+          { uname -sr; nproc; free -m; df -h /; } > evidence/runner.txt
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        if: fromJSON(inputs.cell).system == 'fineract'
+        with:
+          path: .run/fineract.tar.gz
+          key: fineract-official-1.16.1-85fdb4b1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: fromJSON(inputs.cell).role != 'forecast'
+        with:
+          name: ${{ fromJSON(inputs.cell).forecast_name }}
+          path: reference
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: fromJSON(inputs.cell).role == 'validation'
+        with:
+          name: ${{ inputs.seal }}
+          path: reference/direct
+      - name: Verify the registered inputs
+        if: fromJSON(inputs.cell).role != 'forecast'
+        run: |
+          cd reference
+          sha256sum -c --quiet SHA256SUMS
+          if [[ -d direct ]]; then (cd direct && sha256sum -c --quiet direct.sha256); fi
+      - name: Run the scheduled traffic and read the independent result
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          python -u -m study.combined_campaign --cell "$CELL"
+      - name: Preserve the evidence and a small reference copy
+        if: always() && !cancelled()
+        run: |
+          mkdir -p receipts
+          for f in cell.json forecast.json forecast.sha256 pair.json mask.json qualification.json inventory.json healthy-http-baseline.json acquisition-timing.json; do
+            if [[ -f "evidence/$f" ]]; then cp "evidence/$f" receipts/; fi
+          done
+          (cd receipts && sha256sum * > SHA256SUMS)
+          (cd evidence && find . -type f -print0 | sort -z | xargs -0r sha256sum > ../evidence-checksums)
+          mv evidence-checksums evidence/SHA256SUMS
+          tar -czf evidence.tar.gz -C evidence .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && !cancelled()
+        with:
+          name: ${{ fromJSON(inputs.cell).artifact }}
+          path: receipts/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && !cancelled()
+        with:
+          name: raw-${{ fromJSON(inputs.cell).artifact }}
+          path: evidence.tar.gz
+          compression-level: 0
+          if-no-files-found: error

@@ -1,0 +1,41 @@
+name: Register the independent direct estimate
+on:
+  workflow_call:
+    inputs:
+      stage: {type: number, required: true}
+      looks: {type: string, required: true}
+    outputs:
+      wave: {value: '${{ jobs.seal.outputs.wave }}'}
+      enabled: {value: '${{ jobs.seal.outputs.enabled }}'}
+permissions: {contents: read, actions: read}
+jobs:
+  seal:
+    runs-on: ubuntu-24.04
+    outputs:
+      wave: ${{ steps.seal.outputs.wave }}
+      enabled: ${{ steps.seal.outputs.wave_enabled }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: registration, path: artifacts/registration}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {pattern: 'case-direct-*', path: artifacts}
+      - name: Record the purchased direct observations and decide whether another wave is needed
+        id: seal
+        env:
+          LOOKS: ${{ inputs.looks }}
+          STAGE: ${{ inputs.stage }}
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          for f in artifacts/case-*/SHA256SUMS; do
+            if [[ -f "$f" ]]; then (cd "$(dirname "$f")" && sha256sum -c --quiet SHA256SUMS); fi
+          done
+          through=$(jq -r --argjson i "$STAGE" '.[([$i,length]|min)-1]' <<<"$LOOKS")
+          python -m study.combined_report seal --input artifacts --out direct --through "$through"
+          python -m study.combined_grid next --seal direct/direct.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: direct-seal-${{ inputs.stage }}
+          path: direct/
+          if-no-files-found: error

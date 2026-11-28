@@ -1,0 +1,206 @@
+name: Combined model and live outage experiment
+run-name: ${{ inputs.mode }} / ${{ inputs.system }} / ${{ inputs.profile }} / ${{ inputs.replicas }} replicas
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        type: choice
+        options: [fineract, train-ticket, both]
+        default: fineract
+        description: Subject
+      profile:
+        type: choice
+        options: [all, hour, half-hour, segment, train]
+        default: all
+        description: Hour and half-hour are bank profiles, segment and train are railway profiles
+      replicas:
+        type: choice
+        options: [both, '1', '2']
+        default: both
+        description: Initial replicas of the target tier
+      footprint:
+        type: choice
+        options: [full, slice]
+        default: full
+        description: Train Ticket deployment footprint
+      mode:
+        type: choice
+        options: [pilot, confirm]
+        default: pilot
+        description: Pilot uses one direct and two independent held-out deployments per condition
+      validation_count:
+        type: number
+        default: 0
+        description: Confirmation only, independent validation campaigns per condition
+      direct_cap:
+        type: number
+        default: 0
+        description: Confirmation only, maximum direct campaigns per condition after early stopping
+      rationale:
+        type: string
+        default: ''
+        description: Confirmation only, public pilot reference and precision or budget calculation
+permissions: {contents: read, actions: read}
+env:
+  SYSTEM: ${{ inputs.system }}
+  PROFILE: ${{ inputs.profile }}
+  REPLICAS: ${{ inputs.replicas }}
+  FOOTPRINT: ${{ inputs.footprint }}
+jobs:
+  initialize:
+    runs-on: ubuntu-24.04
+    permissions: {contents: write}
+    outputs:
+      forecast: ${{ steps.grid.outputs.forecast }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - id: grid
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          python -m study.combined_grid initial --system "$SYSTEM" --profile "$PROFILE" --replicas "$REPLICAS" --footprint "$FOOTPRINT"
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/combined-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -f sha="$GITHUB_SHA" --silent
+  forecast:
+    needs: initialize
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.initialize.outputs.forecast) }}
+    uses: ./.github/workflows/combined-cell.yml
+    with: {cell: '${{ toJSON(matrix) }}'}
+  register:
+    needs: [initialize, forecast]
+    if: always() && !cancelled() && needs.initialize.result == 'success'
+    runs-on: ubuntu-24.04
+    outputs:
+      direct: ${{ steps.register.outputs.direct }}
+      validation: ${{ steps.register.outputs.validation }}
+      has_direct: ${{ steps.register.outputs.direct_enabled }}
+      has_validation: ${{ steps.register.outputs.validation_enabled }}
+      looks: ${{ steps.register.outputs.looks }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {pattern: 'case-forecast-*', path: artifacts}
+      - id: register
+        env:
+          MODE: ${{ inputs.mode }}
+          COUNT: ${{ inputs.validation_count }}
+          CAP: ${{ inputs.direct_cap }}
+          RATIONALE: ${{ inputs.rationale }}
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          for f in artifacts/case-*/SHA256SUMS; do
+            if [[ -f "$f" ]]; then (cd "$(dirname "$f")" && sha256sum -c --quiet SHA256SUMS); fi
+          done
+          python -m study.combined_grid register --system "$SYSTEM" --profile "$PROFILE" --replicas "$REPLICAS" --footprint "$FOOTPRINT" --mode "$MODE" --count "$COUNT" --cap "$CAP" --rationale "$RATIONALE" --input artifacts --out registration
+          cat registration/matrix.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: registration, path: registration/, if-no-files-found: error}
+  direct1:
+    needs: register
+    if: always() && !cancelled() && needs.register.outputs.has_direct == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.register.outputs.direct) }}
+    uses: ./.github/workflows/combined-cell.yml
+    with: {cell: '${{ toJSON(matrix) }}'}
+  seal1:
+    needs: [register, direct1]
+    if: always() && !cancelled() && needs.register.result == 'success'
+    uses: ./.github/workflows/combined-seal.yml
+    with: {stage: 1, looks: '${{ needs.register.outputs.looks }}'}
+  direct2:
+    needs: seal1
+    if: always() && !cancelled() && needs.seal1.outputs.enabled == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.seal1.outputs.wave) }}
+    uses: ./.github/workflows/combined-cell.yml
+    with: {cell: '${{ toJSON(matrix) }}'}
+  seal2:
+    needs: [register, seal1, direct2]
+    if: always() && !cancelled() && needs.seal1.outputs.enabled == 'true'
+    uses: ./.github/workflows/combined-seal.yml
+    with: {stage: 2, looks: '${{ needs.register.outputs.looks }}'}
+  direct3:
+    needs: seal2
+    if: always() && !cancelled() && needs.seal2.outputs.enabled == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.seal2.outputs.wave) }}
+    uses: ./.github/workflows/combined-cell.yml
+    with: {cell: '${{ toJSON(matrix) }}'}
+  seal3:
+    needs: [register, seal2, direct3]
+    if: always() && !cancelled() && needs.seal2.outputs.enabled == 'true'
+    uses: ./.github/workflows/combined-seal.yml
+    with: {stage: 3, looks: '${{ needs.register.outputs.looks }}'}
+  latest:
+    needs: [seal1, seal2, seal3]
+    if: always() && !cancelled() && needs.seal1.result == 'success'
+    runs-on: ubuntu-24.04
+    outputs: {name: '${{ steps.select.outputs.name }}'}
+    steps:
+      - id: select
+        env:
+          SECOND: ${{ needs.seal2.result }}
+          THIRD: ${{ needs.seal3.result }}
+        run: |
+          case "$SECOND/$THIRD" in
+            skipped/skipped) n=1 ;;
+            success/skipped) n=2 ;;
+            success/success) n=3 ;;
+            *) exit 1 ;;
+          esac
+          echo "name=direct-seal-$n" >> "$GITHUB_OUTPUT"
+  validation:
+    needs: [latest, register]
+    if: always() && !cancelled() && needs.latest.result == 'success' && needs.register.outputs.has_validation == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.register.outputs.validation) }}
+    uses: ./.github/workflows/combined-cell.yml
+    with: {cell: '${{ toJSON(matrix) }}', seal: '${{ needs.latest.outputs.name }}'}
+  publish:
+    needs: [register, latest, validation]
+    if: always() && !cancelled() && needs.register.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions: {contents: write, actions: read}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FINAL_SEAL: ${{ needs.latest.outputs.name }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: registration, path: artifacts/registration}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {pattern: 'case-*', path: artifacts}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: env.FINAL_SEAL != ''
+        with: {name: '${{ env.FINAL_SEAL }}', path: artifacts/direct}
+      - name: Score frozen predictions against independent deployments
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          for f in artifacts/case-*/SHA256SUMS; do
+            if [[ -f "$f" ]]; then (cd "$(dirname "$f")" && sha256sum -c --quiet SHA256SUMS); fi
+          done
+          python -m study.combined_report report --input artifacts --out publication
+          cat publication/report.md >> "$GITHUB_STEP_SUMMARY"
+          tar -czf publication/case-receipts.tar.gz -C artifacts .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: publication, path: publication/, if-no-files-found: error}
+      - name: Publish the summary and raw observations on the versioned release
+        run: |
+          tag="combined-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" --verify-tag --prerelease --title "Combined experiment $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" --notes-file publication/report.md publication/*
+          mkdir -p raw
+          gh run download "$GITHUB_RUN_ID" --pattern 'raw-case-*' --dir raw
+          for f in raw/raw-case-*/evidence.tar.gz; do
+            [[ -f "$f" ]] || continue
+            name=$(basename "$(dirname "$f")")
+            mv "$f" "raw/$name.tar.gz"
+            gh release upload "$tag" "raw/$name.tar.gz"
+          done
