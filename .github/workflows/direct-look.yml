@@ -33,6 +33,7 @@ jobs:
           python -m study.stats --system "$SUBJECT" --load "$PROFILE" --maximum "$CAP" --expected "$EXPECTED" --output evidence/direct.json >> "$GITHUB_OUTPUT"
           (cd evidence && sha256sum direct.json > direct.sha256)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: steps.estimate.outputs.stop == 'false'
         with:
           name: look-${{ inputs.system }}-${{ inputs.load }}-${{ inputs.expected }}
           path: evidence/
