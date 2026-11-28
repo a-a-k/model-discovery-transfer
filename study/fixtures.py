@@ -23,7 +23,13 @@ def key(text):
 def request(method, path, headers, body=None):
     res = requests.request(method, BASE + path, headers=headers, json=body, timeout=24)
     if not res.ok:
-        raise RuntimeError(f"{path.split('?')[0]} HTTP {res.status_code}: {res.text[:280]}")
+        try:
+            details = res.json()
+            reason = [(e.get("parameterName"), e.get("defaultUserMessage"), e.get("userMessageGlobalisationCode"))
+                      for e in details.get("errors", [])] or details.get("defaultUserMessage") or details.get("msg")
+        except (ValueError, AttributeError):
+            reason = res.reason
+        raise RuntimeError(f"{path.split('?')[0]} HTTP {res.status_code}: {str(reason)[:950]}")
     return res.json()
 
 
@@ -35,7 +41,8 @@ class Fixtures:
         if system == "fineract":
             auth = base64.b64encode(b"mifos:password").decode()
             self.headers.update({"Authorization": "Basic " + auth, "Fineract-Platform-TenantId": "default"})
-            self.client = self.fin("clients", {"officeId": 1, "firstname": "Study", "lastname": namespace[:24],
+            self.client = self.fin("clients", {"officeId": 1, "legalFormId": 1, "firstname": "Study",
+                "lastname":"Account", "externalId": namespace,
                 "active": True, "activationDate": OPEN_DATE, **FIN_DATE})
             self.product = self.fin("savingsproducts", {"name": "Study" + namespace, "shortName": namespace[:4],
                 "description": "Study savings account", "currencyCode": "USD", "digitsAfterDecimal": 2,
@@ -75,7 +82,7 @@ class Fixtures:
             row.update(path=FIN+f"savingsaccounts/{account}/transactions?command=deposit", account=account,
                        body={"transactionDate": OPEN_DATE, "transactionAmount": 17, **FIN_DATE})
         elif op == "search":
-            row.update(path="/api/v1/travelservice/trips/left", trip=TRIP, body={"startingPlace":ROUTE["from"],
+            row.update(path="/api/v1/travelservice/trips/left", trip=TRIP, body={"startPlace":ROUTE["from"],
                 "endPlace":ROUTE["to"], "departureTime":self.date})
         else:
             document = row["id"][:18]
@@ -122,6 +129,6 @@ class Fixtures:
                     "count":int(count),"amount":amount,"balance":balance,"receipt":receipt}
             else:
                 vals=groups.get(row["document"],[])
-                effect=(len(vals)==1 and vals[0][1:]==[row["user"],row["trip"],row["date"],"0",ROUTE["from"],ROUTE["to"]])
+                effect=(len(vals)==1 and vals[0][1:]==[row["user"],row["trip"],row["date"],"0","shanghai","suzhou"])
                 result[row["id"]]={"effect":effect,"count":len(vals)}
         return result
