@@ -80,7 +80,8 @@ class Fixtures:
         elif op == "deposit":
             account = self.account(tag)
             row.update(path=FIN+f"savingsaccounts/{account}/transactions?command=deposit", account=account,
-                       body={"transactionDate": OPEN_DATE, "transactionAmount": 17, **FIN_DATE})
+                       body={"transactionDate": dt.date.today().isoformat(), "transactionAmount": 17,
+                             "paymentTypeId":1, **FIN_DATE})
         elif op == "search":
             row.update(path="/api/v1/travelservice/trips/left", trip=TRIP, body={"startPlace":ROUTE["from"],
                 "endPlace":ROUTE["to"], "departureTime":self.date})

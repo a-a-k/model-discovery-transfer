@@ -41,12 +41,13 @@ export default function () {
     row.body ? JSON.stringify(row.body) : null, {headers:headers,timeout:settings.deadline+'s',
       redirects:0,tags:{name:row.op}});
   const elapsed=Date.now()-start;
-  let valid=false, receipt=null;
+  let valid=false, receipt=null, reason=null;
   try {
     const body=response.json();
     valid=response.status>=200 && response.status<300 && correct(row,body)===true;
+    if (!valid) reason=Array.isArray(body.errors) ? body.errors.map(e=>e.userMessageGlobalisationCode || e.parameterName) : String(body.msg || body.error || 'predicate');
     if (row.op==='deposit' && valid) receipt=String(body.resourceId);
   } catch (_) { valid=false; }
   console.log(JSON.stringify({id:row.id,index:i,op:row.op,trace:row.trace,started_ms:start,
-    elapsed_ms:elapsed,status:response.status,ack:valid && elapsed<=settings.deadline*1000,receipt:receipt}));
+    elapsed_ms:elapsed,status:response.status,ack:valid && elapsed<=settings.deadline*1000,receipt:receipt,reason:reason}));
 }
