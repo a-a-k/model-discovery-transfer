@@ -1,0 +1,6 @@
+subject,method,phase,run_id,min_minutes,max_minutes,evidence
+fineract,common,payout_workload_qualification,46159068737,,,https://github.com/a-a-k/model-discovery-transfer/actions/runs/46159068737
+train-ticket,common,rail_workload_qualification,46160483913,,,https://github.com/a-a-k/model-discovery-transfer/actions/runs/46160483913
+all,common,capacity_adapter_failed_registration,46141516272,,,The prior reused capacity adapter failed before measurement; GitHub records the original registration and reporting jobs.
+all,pbs,combined_pinned_toolchain_smoke,46160017385,,,https://github.com/a-a-k/model-discovery-transfer/actions/runs/46160017385
+all,common,unreconstructed_prior_runner_preparation,,0,,No complete attribution of historical runner exploration and unsuccessful technical setup is available.
