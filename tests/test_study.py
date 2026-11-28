@@ -15,6 +15,36 @@ from study.telemetry import operation_for, witnesses
 
 
 class Smoke(unittest.TestCase):
+    def test_one_forecast_is_scored_against_multiple_new_seeds(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)/"inputs"
+            pred=root/"pred-fineract-1"/"predictions.json"
+            ops=["deposit","read-account"]
+            loads=["normal","elevated"]
+            save(pred,{"system":"fineract","seed":1,
+                "pbs":{op:{"status":"forecast","values":{load:{"delta":0} for load in loads}} for op in ops},
+                "b0":{op:{load:{"delta":0} for load in loads} for op in ops}})
+            checksum=hashlib.sha256(pred.read_bytes()).hexdigest()+"  predictions.json"
+            (pred.parent/"predictions.sha256").write_text(checksum)
+            for load in loads:
+                direct=root/("direct-fineract-"+load)/"direct.json"
+                save(direct,{"system":"fineract","load":load,"seeds":[101],"stop":True,
+                    "operations":{op:{"delta":0,"first_pair":0,"direct_shrunk":0} for op in ops}})
+                direct_checksum=hashlib.sha256(direct.read_bytes()).hexdigest()+"  direct.json"
+                (direct.parent/"direct.sha256").write_text(direct_checksum)
+                for seed in (1,2):
+                    pair=root/f"val-fineract-{seed}-{load}"/"pair.json"
+                    save(pair,{"system":"fineract","seed":seed,"load":load,"role":"validation",
+                               "operations":{op:{"delta":100,"lo":100,"hi":100} for op in ops}})
+                    (pair.parent/"predictions.sha256").write_text(checksum)
+                    (pair.parent/"direct.sha256").write_text(direct_checksum)
+            data=report(root,Path(tmp)/"out",["fineract"],[1,2],"confirm")
+            self.assertEqual(data["unique_pbs_forecasts"],4)
+            self.assertEqual(data["registered_cases"],8)
+            self.assertEqual(data["groups"][0]["absolute_errors"]["pbs"]["mean"],100)
+            self.assertTrue(data["cost_accuracy_decisions"]["fineract"][0]["identical_frozen_predictions"])
+            self.assertEqual(data["economic_verdict"],"undetermined")
+
     def test_readiness_uses_configured_haproxy_backend_slots(self):
         registry=Registry("fineract")
         registry.session=Mock()
