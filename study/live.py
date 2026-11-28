@@ -60,6 +60,8 @@ class Load:
         if self.system=="train-ticket" and block in ("two","one"):
             offset=(int(block=="one")+(self.seed//2)%2)%2
             travel_date=(dt.date.fromisoformat(self.fixtures.date)+dt.timedelta(days=offset)).isoformat()
+        elif self.system=="train-ticket" and block.startswith("startup-"):
+            travel_date=(dt.date.fromisoformat(self.fixtures.date)+dt.timedelta(days=10)).isoformat()
         def build(pair):
             i,op=pair
             return self.fixtures.item(op,f"{self.namespace}/{block}/{i}",travel_date)
@@ -107,13 +109,23 @@ class Load:
         folder=EVIDENCE/"blocks"/block
         rows=json.loads((folder/"offered.json").read_text())
         entries={e["id"]:e for e in map(json.loads,(folder/"client.jsonl").read_text().splitlines())} if (folder/"client.jsonl").exists() else {}
-        try:
-            audit=self.fixtures.audit(rows)
-        except (subprocess.SubprocessError, ValueError) as exc:
-            audit={}
-            (folder/"audit-error.txt").write_text(type(exc).__name__+": "+str(exc)[:300])
-        save(folder/"audit.json",audit)
         meta=json.loads((folder/"block.json").read_text())
+        def capture(label):
+            try:
+                return self.fixtures.audit(rows)
+            except (subprocess.SubprocessError, ValueError) as exc:
+                (folder/("audit-error-"+label+".txt")).write_text(type(exc).__name__+": "+str(exc)[:300])
+                return {}
+        first_at=time.time()
+        first=capture("first")
+        save(folder/"audit-first.json",first)
+        horizon=meta["ended_at"]+20
+        time.sleep(max(0,horizon-time.time()))
+        final_at=time.time()
+        audit=capture("final")
+        save(folder/"audit-timing.json",{"block_ended":meta["ended_at"],"first_started":first_at,
+            "minimum_final_time":horizon,"final_started":final_at,"final_completed":time.time()})
+        save(folder/"audit.json",audit)
         results=[{"id":r["id"],"op":r["op"],
             "outcome":False if r["id"] not in entries and meta.get("all_missing_certified_dropped") else classify(r,entries.get(r["id"]),audit),
             "ack":entries.get(r["id"],{}).get("ack"),"effect":audit.get(r["id"],{}).get("effect"),

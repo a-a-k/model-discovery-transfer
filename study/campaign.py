@@ -22,9 +22,20 @@ def read(path):
 def subject(system, action, *, check=True):
     return subprocess.run(["bash",f"scripts/{system}.sh",action],check=check,timeout=600)
 
+def precondition(load):
+    # First use initializes the released Java services and their dependency clients.
+    for attempt in (1,2):
+        label=f"startup-{attempt}"
+        load.run(label,20,0.25,60)
+        outcomes=read(EVIDENCE/"blocks"/label/"outcomes.json")
+        if all(r["outcome"] is True for r in outcomes):
+            return
+    raise ValueError("External business operations failed before measurement on two startup blocks")
+
 
 def calibrate(system, footprint, mode):
     sample=Load(system,0,"pilot-"+mode)
+    precondition(sample)
     warm=sample.run("warm",10,1,12)
     outcomes=read(EVIDENCE/"blocks/warm/outcomes.json")
     if not outcomes or any(r["outcome"] is not True for r in outcomes):
@@ -90,6 +101,7 @@ def discover(settings,seed):
     system=settings["system"]
     started=time.time()
     load=Load(system,seed,"discovery")
+    precondition(load)
     initialized=time.time()
     subprocess.run(["bash","scripts/pbs.sh"],check=True)
     tooling=time.time()
@@ -199,6 +211,7 @@ def phase(load, label, action, args, rows):
 def observe(settings,seed,profile,role):
     system=settings["system"]
     test=Load(system,seed,role+"-"+profile)
+    precondition(test)
     args=schedule(settings,profile)
     count=round(args[0]*args[1])
     fast_count=5*math.ceil(max(5,12*args[1])/5)
