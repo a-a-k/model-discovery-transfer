@@ -1,0 +1,65 @@
+name: Fineract short payout qualification
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  measure:
+    name: Fineract two replicas / ${{ matrix.window }} s payout window
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        window: [3600, 1800]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: .run/fineract.tar.gz
+          key: fineract-official-1.16.1-85fdb4b1
+      - name: Measure one 36-second open-arrival block and audit it
+        env:
+          PAYOUT_WINDOW: ${{ matrix.window }}
+        run: bash scripts/capacity-job.sh payout fineract 2 60 "$PAYOUT_WINDOW"
+      - name: Capture deployment diagnostics for unresolved results
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p evidence
+          if ! jq -e '.status == "pass" or .status == "fail"' evidence/payout.json >/dev/null 2>&1; then
+            timeout 30 bash scripts/fineract.sh status > evidence/failed-status.txt 2>&1 || true
+            timeout 30 bash scripts/fineract.sh logs > evidence/failed-runtime.log 2>&1 || true
+          fi
+      - name: Seal original evidence
+        if: ${{ !cancelled() }}
+        run: (cd evidence && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0r sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: payout-qualification-${{ matrix.window }}-attempt-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+  report:
+    needs: measure
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: payout-qualification-*-attempt-${{ github.run_attempt }}
+          path: inputs
+      - name: Verify and summarize the two checks
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          for directory in inputs/payout-qualification-*; do
+            if [[ -d "$directory" ]]; then (cd "$directory" && sha256sum -c --quiet SHA256SUMS); fi
+          done
+          python -m study.payout_qualification report --input inputs --output report
+          cat report/README.md >> "$GITHUB_STEP_SUMMARY"
+          (cd report && sha256sum README.md payout.json > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: payout-qualification-report-attempt-${{ github.run_attempt }}
+          path: report/
+          if-no-files-found: error

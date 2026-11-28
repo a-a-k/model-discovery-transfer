@@ -6,6 +6,11 @@ system=$2
 replicas=$3
 budget=$4
 candidate=${5:-.run/no-candidate.json}
+measurement=(python -m study.capacity "$phase" --system "$system" --replicas "$replicas" --candidate "$candidate")
+if [[ $phase == payout ]]; then
+  [[ $system == fineract && $replicas == 2 && $candidate =~ ^(3600|1800)$ ]]
+  measurement=(python -m study.payout_qualification measure --window "$candidate")
+fi
 start=$(date +%s)
 deadline=$((start+budget*60))
 status=setup_failed
@@ -34,8 +39,7 @@ fi
 status=measurement_failed
 remaining=$((deadline-$(date +%s)))
 if ((remaining <= 0)); then status=runner_time_budget; exit 1; fi
-if timeout "$remaining" python -m study.capacity "$phase" --system "$system" --replicas "$replicas" \
-  --deadline-at "$deadline" --candidate "$candidate"; then
+if timeout "$remaining" "${measurement[@]}" --deadline-at "$deadline"; then
   status=completed
 else
   rc=$?

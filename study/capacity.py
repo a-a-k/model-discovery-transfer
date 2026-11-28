@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
+from fractions import Fraction
 import math
 from pathlib import Path
 import subprocess
@@ -19,8 +20,9 @@ USERS = 16
 
 
 def duration(rate):
-    # Whole seconds and a whole number of 80/20 groups for the power-of-two ladder.
-    multiple = 5 // math.gcd(int(rate), 5) if rate >= 1 else int(5 / rate)
+    # Whole seconds and a whole number of 80/20 groups, including fractional target rates.
+    rate = Fraction(rate)
+    multiple = rate.denominator*5 // math.gcd(rate.numerator, 5)
     return multiple * math.ceil(max(30, 500 / rate) / multiple)
 
 
@@ -126,8 +128,13 @@ def read_fixture(load, travel_date):
         return {"verified":False,"error":type(error).__name__,"date":travel_date}
 
 
-def rung(load, replicas, rate, number, budget_end):
-    seconds = duration(rate)
+def rung(load, replicas, rate, number, budget_end, *, seconds=None):
+    seconds = duration(rate) if seconds is None else seconds
+    offered = Fraction(rate)*seconds
+    if offered.denominator != 1 or offered < 500 or offered % 5:
+        raise ValueError("The load window must schedule at least 500 attempts in exact 80/20 groups")
+    offered_count = int(offered)
+    rate = float(rate)
     label = f"load-{number}"
     folder = EVIDENCE/"blocks"/label
     travel_date = (date.fromisoformat(load.fixtures.date)+timedelta(days=number)).isoformat() \
@@ -145,7 +152,11 @@ def rung(load, replicas, rate, number, budget_end):
                     raise TimeoutError("User pool preparation exhausted its time budget")
                 customers.append(load.fixtures.register_ticket_user(f"{label}/{index}"))
             load.fixtures.ticket_pool = customers
-        rows = load.prepare(label,round(rate*seconds),travel_date=travel_date,until=prepare_end)
+        rows = load.prepare(label,offered_count,travel_date=travel_date,until=prepare_end)
+        if load.system == "fineract":
+            deposit_accounts = {row["account"] for row in rows if row["op"] == "deposit"}
+            if len(rows) != offered_count or len(deposit_accounts) != offered_count//5 or load.fixtures.read_account in deposit_accounts:
+                raise ValueError("Fineract fixtures did not provide a distinct account for each deposit")
     except TimeoutError:
         return {"rate":rate,"status":"unresolved","reason":"fixture_preparation_time_budget",
                 "fixture_seconds":time.monotonic()-started}
