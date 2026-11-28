@@ -9,7 +9,7 @@ from statistics import mean, stdev
 
 from .live import OPERATIONS,save
 from .stats import metric_bounds
-from .effort import human_effort
+from .effort import human_effort,comparison
 
 
 def files(root,name):
@@ -155,13 +155,28 @@ def report(root,out,systems,seeds,mode):
         for method,token in (("pbs"," / discovery"),("direct"," / direct ("),("calibration"," / calibration"),("validation"," / validation")):
             durations=[j["minutes"] for j in current if token in j["job"]]
             per[method+"_complete_job_minutes"]=sum(durations) if durations else None
+        pbs,direct=per["pbs_complete_job_minutes"],per["direct_complete_job_minutes"]
+        base=forecast_costs.get(system+"/common_healthy_requests_and_readiness")
+        avoid=forecast_costs.get(system+"/pbs_tool_install",0)+forecast_costs.get(system+"/native_collection_and_fit",0)
+        cheap=[base,max(base,pbs-avoid)] if pbs is not None and base is not None else [None,None]
+        first=[j["minutes"] for j in current if " / samples1 (101) / " in j["job"]]
+        looks=[j["minutes"] for j in current if " / look1 / " in j["job"]]
+        per["control_runner_intervals"]={"b0":cheap,"routing":cheap,"graph_exact":[base,pbs],
+            "direct":[direct,direct],"direct_shrunk":[direct,direct],
+            "first_pair":[sum(first),sum(first)+sum(looks)] if len(first)==2 else [None,None]}
     completed_minutes=sum(j["minutes"] for j in archived.get("jobs",[]) if j["minutes"] is not None)
     confirmed=mode=="confirm" and all(g["observed_points"]==g["planned"] for g in groups)
+    decisions={s:[comparison(rows,groups,s,control,comparator_cost[s],effort["person_minutes"])
+                  for control in ("b0","routing","graph_exact","direct","first_pair","direct_shrunk")] for s in systems}
     data={"mode":mode,"groups":groups,"calibration":settings,"identified_validation_complete":confirmed,
         "workflow_stage_runner_minutes":costs,"discovery_stage_minutes":forecast_costs,"comparator_minutes":comparator_cost,
         "archived_completed_runner_minutes_all_series":completed_minutes,"human_minutes":effort["person_minutes"],"database_controls":controls,
         "transition_blocks":transition_rows,
-        "economic_verdict":"undetermined pending adequate joint accuracy and effort precision",
+        "cost_accuracy_decisions":decisions,
+        "economic_verdict":"supported against all registered controls" if confirmed and all(v["verdict"].startswith("supported_")
+            for series in decisions.values() for v in series) else (
+            "a control dominates on the registered portfolio" if confirmed and any(v["verdict"].startswith("control_dominates")
+            for series in decisions.values() for v in series) else "undetermined"),
         "model_availability":sum(r["pbs"] is not None for r in rows),"registered_cases":len(rows),
         "unique_pbs_forecasts":len({(r["system"],r["operation"],r["load"]) for r in rows if r["pbs"] is not None})}
     save(out/"results.json",data)

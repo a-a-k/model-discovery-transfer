@@ -33,8 +33,6 @@ def collect():
     runs=pages("/actions/runs?per_page=100","workflow_runs")
     rows=[]
     for run in runs:
-        if run["name"] not in ("Runtime qualification","Transfer experiment"):
-            continue
         for attempt in range(1,run["run_attempt"]+1):
             jobs=pages(f"/actions/runs/{run['id']}/attempts/{attempt}/jobs?per_page=100","jobs")
             for j in jobs:

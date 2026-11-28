@@ -4,8 +4,10 @@ all,pbs,prior_or_subject_specific_preparation,,,No contemporaneous human timeshe
 all,direct,prior_or_subject_specific_preparation,,,No contemporaneous human timesheet for direct-test preparation
 all,b0,prior_or_subject_specific_preparation,,,No contemporaneous human timesheet for healthy-rate preparation
 all,routing,prior_or_subject_specific_preparation,,,No contemporaneous human timesheet for operation and routing declarations
+all,graph_exact,prior_or_subject_specific_preparation,,,No contemporaneous human timesheet for acquiring the shared graph and implementing its exact evaluation
 all,common,external_supervision_and_repairs,,,External time during prior unsuccessful qualification and any later intervention requires a dated record
 all,pbs,unattended_action_execution,0,0,Published Actions discovery job has no interactive operator steps
 all,direct,unattended_action_execution,0,0,Published Actions direct and stopping jobs have no interactive operator steps
 all,b0,unattended_action_execution,0,0,The healthy fraction is computed automatically
 all,routing,unattended_action_execution,0,0,The routing calculation is automatic
+all,graph_exact,unattended_action_execution,0,0,The calculation on the acquired graph is automatic
