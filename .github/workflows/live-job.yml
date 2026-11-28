@@ -1,0 +1,71 @@
+name: Live application job
+on:
+  workflow_call:
+    inputs:
+      system: {required: true, type: string}
+      phase: {required: true, type: string}
+      mode: {required: true, type: string}
+      footprint: {required: true, type: string}
+      seed: {type: number, default: 0}
+      load: {type: string, default: normal}
+      artifact: {required: true, type: string}
+permissions: {contents: read}
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.phase != 'calibrate'
+        with:
+          name: cal-${{ inputs.system }}
+          path: inputs
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.phase == 'validation'
+        with:
+          name: pred-${{ inputs.system }}-${{ inputs.seed }}
+          path: reference/pred
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.phase == 'validation'
+        with:
+          name: direct-${{ inputs.system }}-${{ inputs.load }}
+          path: reference/direct
+      - name: Check prospective predictions
+        if: inputs.phase == 'validation'
+        env:
+          SUBJECT: ${{ inputs.system }}
+          SEED: ${{ inputs.seed }}
+          PROFILE: ${{ inputs.load }}
+        run: |
+          (cd reference/pred && sha256sum -c predictions.sha256)
+          jq -e --arg s "$SUBJECT" --argjson k "$SEED" '.system==$s and .seed==$k' reference/pred/predictions.json
+          (cd reference/direct && sha256sum -c direct.sha256)
+          jq -e --arg s "$SUBJECT" --arg l "$PROFILE" '.system==$s and .load==$l and .stop==true' reference/direct/direct.json
+          mkdir -p evidence
+          cp reference/{pred/predictions,direct/direct}.sha256 evidence/
+      - name: Run application and observe operations
+        env:
+          PHASE: ${{ inputs.phase }}
+          SUBJECT: ${{ inputs.system }}
+          FOOTPRINT: ${{ inputs.footprint }}
+          MODE: ${{ inputs.mode }}
+          SEED: ${{ inputs.seed }}
+          PROFILE: ${{ inputs.load }}
+        run: bash scripts/job.sh "$PHASE" "$SUBJECT" "$FOOTPRINT" "$MODE" "$SEED" "$PROFILE"
+      - name: Diagnose unsuccessful job
+        if: failure()
+        env:
+          SUBJECT: ${{ inputs.system }}
+        run: |
+          mkdir -p evidence
+          bash "scripts/$SUBJECT.sh" status >evidence/status.txt 2>&1 || true
+          bash "scripts/$SUBJECT.sh" logs >evidence/runtime.log 2>&1 || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ${{ inputs.artifact }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30

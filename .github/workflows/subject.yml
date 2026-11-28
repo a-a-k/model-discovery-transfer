@@ -1,0 +1,60 @@
+name: Independent system campaign
+on:
+  workflow_call:
+    inputs:
+      system: {required: true, type: string}
+      mode: {required: true, type: string}
+      footprint: {required: true, type: string}
+      seeds: {required: true, type: string}
+permissions: {contents: read}
+jobs:
+  calibration:
+    uses: ./.github/workflows/live-job.yml
+    with:
+      phase: calibrate
+      system: ${{ inputs.system }}
+      mode: ${{ inputs.mode }}
+      footprint: ${{ inputs.footprint }}
+      artifact: cal-${{ inputs.system }}
+  discovery:
+    needs: calibration
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ${{ fromJSON(inputs.seeds) }}
+    uses: ./.github/workflows/live-job.yml
+    with:
+      phase: discover
+      system: ${{ inputs.system }}
+      mode: ${{ inputs.mode }}
+      footprint: ${{ inputs.footprint }}
+      seed: ${{ matrix.seed }}
+      artifact: pred-${{ inputs.system }}-${{ matrix.seed }}
+  direct:
+    needs: calibration
+    strategy:
+      fail-fast: false
+      matrix:
+        load: [normal, elevated]
+    uses: ./.github/workflows/direct.yml
+    with:
+      system: ${{ inputs.system }}
+      mode: ${{ inputs.mode }}
+      footprint: ${{ inputs.footprint }}
+      load: ${{ matrix.load }}
+  validation:
+    needs: [discovery, direct]
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ${{ fromJSON(inputs.seeds) }}
+        load: [normal, elevated]
+    uses: ./.github/workflows/live-job.yml
+    with:
+      phase: validation
+      system: ${{ inputs.system }}
+      mode: ${{ inputs.mode }}
+      footprint: ${{ inputs.footprint }}
+      seed: ${{ matrix.seed }}
+      load: ${{ matrix.load }}
+      artifact: val-${{ inputs.system }}-${{ matrix.seed }}-${{ matrix.load }}

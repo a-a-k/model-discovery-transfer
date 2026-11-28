@@ -1,0 +1,80 @@
+name: Direct independent comparator
+on:
+  workflow_call:
+    inputs:
+      system: {required: true, type: string}
+      mode: {required: true, type: string}
+      footprint: {required: true, type: string}
+      load: {required: true, type: string}
+permissions: {contents: read}
+jobs:
+  samples1:
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ${{ fromJSON(inputs.mode == 'pilot' && '[101]' || '[101,102,103,104]') }}
+    uses: ./.github/workflows/live-job.yml
+    with:
+      phase: direct
+      system: ${{ inputs.system }}
+      mode: ${{ inputs.mode }}
+      footprint: ${{ inputs.footprint }}
+      seed: ${{ matrix.seed }}
+      load: ${{ inputs.load }}
+      artifact: direct-sample-${{ inputs.system }}-${{ matrix.seed }}-${{ inputs.load }}
+  look1:
+    needs: samples1
+    uses: ./.github/workflows/direct-look.yml
+    with:
+      system: ${{ inputs.system }}
+      load: ${{ inputs.load }}
+      expected: ${{ inputs.mode == 'pilot' && 1 || 4 }}
+      maximum: ${{ inputs.mode == 'pilot' && 1 || 24 }}
+  samples2:
+    needs: look1
+    if: needs.look1.outputs.stop == 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [105,106,107,108]
+    uses: ./.github/workflows/live-job.yml
+    with:
+      phase: direct
+      system: ${{ inputs.system }}
+      mode: ${{ inputs.mode }}
+      footprint: ${{ inputs.footprint }}
+      seed: ${{ matrix.seed }}
+      load: ${{ inputs.load }}
+      artifact: direct-sample-${{ inputs.system }}-${{ matrix.seed }}-${{ inputs.load }}
+  look2:
+    needs: samples2
+    uses: ./.github/workflows/direct-look.yml
+    with:
+      system: ${{ inputs.system }}
+      load: ${{ inputs.load }}
+      expected: 8
+      maximum: 24
+  samples3:
+    needs: look2
+    if: needs.look2.outputs.stop == 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124]
+    uses: ./.github/workflows/live-job.yml
+    with:
+      phase: direct
+      system: ${{ inputs.system }}
+      mode: ${{ inputs.mode }}
+      footprint: ${{ inputs.footprint }}
+      seed: ${{ matrix.seed }}
+      load: ${{ inputs.load }}
+      artifact: direct-sample-${{ inputs.system }}-${{ matrix.seed }}-${{ inputs.load }}
+  look3:
+    needs: samples3
+    uses: ./.github/workflows/direct-look.yml
+    with:
+      system: ${{ inputs.system }}
+      load: ${{ inputs.load }}
+      expected: 24
+      maximum: 24

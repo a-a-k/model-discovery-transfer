@@ -1,0 +1,94 @@
+name: Transfer experiment
+run-name: ${{ inputs.mode }} / ${{ inputs.system }} / ${{ inputs.repeats }} seed(s) / ${{ inputs.footprint }}
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: Subject
+        type: choice
+        options: [both, fineract, train-ticket]
+        default: both
+      footprint:
+        description: Train Ticket footprint
+        type: choice
+        options: [full, slice]
+        default: full
+      mode:
+        description: Pilot or confirmatory series
+        type: choice
+        options: [pilot, confirm]
+        default: pilot
+      repeats:
+        description: Number of independent held-out seeds (pilot 1–3, confirm 8–24)
+        type: number
+        default: 1
+permissions: {contents: read}
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      systems: ${{ steps.grid.outputs.systems }}
+      seeds: ${{ steps.grid.outputs.seeds }}
+    steps:
+      - id: grid
+        env:
+          SYSTEM: ${{ inputs.system }}
+          MODE: ${{ inputs.mode }}
+          N: ${{ inputs.repeats }}
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          n=int(os.environ["N"])
+          a,b=(1,3) if os.environ["MODE"]=="pilot" else (8,24)
+          if not a<=n<=b:
+              raise SystemExit(f"Expected {a} to {b} independent seeds")
+          s=os.environ["SYSTEM"]
+          print("systems="+json.dumps(["fineract","train-ticket"] if s=="both" else [s]))
+          print("seeds="+json.dumps(list(range(1,n+1))))
+          PY
+  campaign:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(needs.plan.outputs.systems) }}
+    uses: ./.github/workflows/subject.yml
+    with:
+      system: ${{ matrix.system }}
+      footprint: ${{ matrix.system == 'fineract' && 'full' || inputs.footprint }}
+      mode: ${{ inputs.mode }}
+      seeds: ${{ needs.plan.outputs.seeds }}
+  publication:
+    needs: [plan, campaign]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions: {contents: write, actions: read}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {path: inputs}
+      - name: Score predictions and collect job costs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYSTEMS: ${{ needs.plan.outputs.systems }}
+          N: ${{ inputs.repeats }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          mkdir -p inputs publication
+          python -m pip install --quiet scipy==1.15.3 requests==2.32.3
+          python -m study.costs
+          python -m study.report --systems "$SYSTEMS" --repeats "$N" --mode "$MODE"
+          cat publication/README.md >> "$GITHUB_STEP_SUMMARY"
+          tar -czf evidence.tar.gz -C inputs .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: report-${{ github.run_id }}
+          path: publication/
+      - name: Publish versioned evidence and report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          tag="study-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "$MODE series $GITHUB_RUN_ID, attempt $GITHUB_RUN_ATTEMPT" --notes-file publication/README.md publication/* evidence.tar.gz
