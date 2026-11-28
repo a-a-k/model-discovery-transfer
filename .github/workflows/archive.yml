@@ -24,7 +24,7 @@ jobs:
           [[ "$RUN" =~ ^[0-9]+$ && "$ATTEMPT" =~ ^[0-9]+$ ]]
           endpoint="repos/$GITHUB_REPOSITORY"
           gh api "$endpoint/actions/runs/$RUN/attempts/$ATTEMPT" > /tmp/source-run.json
-          jq -e '.name=="Transfer experiment" and .status=="completed"' /tmp/source-run.json
+          jq -e '.path==".github/workflows/experiment.yml" and .status=="completed"' /tmp/source-run.json
           [[ $(gh api "$endpoint/git/ref/tags/study-$RUN-$ATTEMPT" --jq .object.sha) == $(jq -r .head_sha /tmp/source-run.json) ]]
       - name: Retrieve the report and source measurements
         env:
