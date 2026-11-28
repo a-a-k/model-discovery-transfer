@@ -18,9 +18,15 @@ case "$1" in
     if [[ ! -s .run/fineract-provider.war ]]; then
       sum=$(jq -r '.fineract.binary_sha512' study-lock.json)
       if [[ ! -f .run/fineract.tar.gz ]] || ! echo "$sum  .run/fineract.tar.gz" | sha512sum -c --status -; then
+        bytes=$(jq -r '.fineract.binary_bytes' study-lock.json)
+        if [[ -f .run/fineract.tar.gz && $(stat -c %s .run/fineract.tar.gz) -ge $bytes ]]; then
+          truncate -s 0 .run/fineract.tar.gz
+        fi
         for origin in https://dlcdn.apache.org https://downloads.apache.org https://archive.apache.org/dist; do
           url="$origin/fineract/1.16.1/apache-fineract-bin-1.16.1.tar.gz"
-          if curl --fail -LsS --connect-timeout 12 --speed-limit 16384 --speed-time 30 --max-time 180 -o .run/fineract.tar.gz "$url" &&
+          budget=180
+          if [[ $origin == https://archive.apache.org/dist ]]; then budget=1200; fi
+          if curl --fail -LsS --continue-at - --connect-timeout 12 --speed-limit 16384 --speed-time 40 --max-time "$budget" -o .run/fineract.tar.gz "$url" &&
              echo "$sum  .run/fineract.tar.gz" | sha512sum -c --status -; then break; fi
         done
       fi

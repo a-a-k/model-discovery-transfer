@@ -2,6 +2,7 @@
   "fineract": {
     "repo": "apache/fineract",
     "version": "1.16.1",
+    "binary_bytes": 472898481,
     "commit": "c643dab306fe29798951591ce825fd5e5272923e",
     "binary_sha512": "85fdb4b156520e5d13b74fc6f9c69873177e0ded02c9e5781bba627aa434997822bbd114a8224d4c50d948aa12ea12cf216230bbc1ab0472668969597109eb6d"
   },
