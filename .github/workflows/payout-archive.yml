@@ -1,0 +1,94 @@
+name: Archive original Fineract payout evidence
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        type: string
+        required: true
+        description: Completed payout-qualification workflow run ID
+      source_attempt:
+        type: string
+        default: '1'
+        description: Original measurement attempt
+permissions: {actions: read, contents: write}
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - name: Verify the original run, tag and artifact digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.source_run }}
+          ATTEMPT: ${{ inputs.source_attempt }}
+        run: |
+          [[ "$RUN" =~ ^[1-9][0-9]*$ && "$ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          tag="payout-$RUN-$ATTEMPT"
+          endpoint="repos/$GITHUB_REPOSITORY"
+          mkdir -p publication inputs/postgresql-diagnostics
+          gh api "$endpoint/actions/runs/$RUN/attempts/$ATTEMPT" > publication/source-run.json
+          source_sha=$(jq -er '.head_sha | select(test("^[a-f0-9]{40}$"))' publication/source-run.json)
+          jq -e '.path == ".github/workflows/payout-qualification.yml" and .status == "completed"' publication/source-run.json
+          [[ $(gh api "$endpoint/git/ref/tags/$tag" --jq .object.sha) == "$source_sha" ]]
+          gh api --paginate --slurp "$endpoint/actions/runs/$RUN/artifacts?per_page=100" \
+            | jq -c '[.[].artifacts[] | select(.expired == false)]' > "$RUNNER_TEMP/payout-artifacts.json"
+          for kind in 3600 1800 report; do
+            name="payout-qualification-$kind-attempt-$ATTEMPT"
+            archive="$RUNNER_TEMP/$name.zip"
+            artifact=$(jq -ce --arg name "$name" '[.[] | select(.name == $name)] | select(length == 1) | .[0]' "$RUNNER_TEMP/payout-artifacts.json")
+            id=$(jq -er .id <<< "$artifact")
+            digest=$(jq -er '.digest | select(test("^sha256:[a-f0-9]{64}$"))' <<< "$artifact")
+            gh api "$endpoint/actions/artifacts/$id/zip" > "$archive"
+            echo "${digest#sha256:}  $archive" | sha256sum -c
+            unzip -q "$archive" -d "inputs/$name"
+            (cd "inputs/$name" && sha256sum -c --quiet SHA256SUMS)
+            jq -c '{id,name,digest,size_in_bytes,created_at}' <<< "$artifact" >> "$RUNNER_TEMP/payout-verified.jsonl"
+          done
+          jq -s . "$RUNNER_TEMP/payout-verified.jsonl" > publication/source-artifacts.json
+          gh api --paginate --slurp "$endpoint/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" > publication/source-jobs.json
+          for window in 3600 1800; do
+            job=$(jq -er --arg name "Fineract two replicas / $window s payout window" \
+              '[.[].jobs[] | select(.name == $name)] | select(length == 1) | .[0].id' publication/source-jobs.json)
+            if gh run view "$RUN" -R "$GITHUB_REPOSITORY" --job "$job" --log > "$RUNNER_TEMP/payout-$window-job.log"; then
+              grep -F 'psql: error: connection to server' "$RUNNER_TEMP/payout-$window-job.log" > "inputs/postgresql-diagnostics/$window.log" || true
+            fi
+          done
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          GITHUB_RUN_ID="$RUN" GITHUB_RUN_ATTEMPT="$ATTEMPT" GITHUB_SHA="$source_sha" \
+            python -m study.payout_qualification report --input inputs --output publication
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - -C inputs . | gzip -n > publication/evidence.tar.gz
+          (cd publication && sha256sum README.md payout.json source-run.json source-jobs.json source-artifacts.json evidence.tar.gz > SHA256SUMS)
+          cat publication/README.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish the verified archive without replacing existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.source_run }}
+          ATTEMPT: ${{ inputs.source_attempt }}
+        run: |
+          tag="payout-$RUN-$ATTEMPT"
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha) == $(jq -r .head_sha publication/source-run.json) ]]
+          if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease \
+              --title "Fineract payout qualification $RUN, attempt $ATTEMPT" --notes-file publication/README.md
+          fi
+          release_url=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json apiUrl --jq .apiUrl)
+          gh api "$release_url/assets" > "$RUNNER_TEMP/payout-assets.json"
+          for path in publication/*; do
+            asset=$(basename "$path")
+            if jq -e --arg asset "$asset" 'any(.[]; .name == $asset)' "$RUNNER_TEMP/payout-assets.json" >/dev/null; then
+              digest=$(jq -r --arg asset "$asset" '.[] | select(.name == $asset) | .digest' "$RUNNER_TEMP/payout-assets.json")
+              [[ "$digest" == "sha256:$(sha256sum "$path" | cut -d ' ' -f 1)" ]]
+            else
+              gh release upload "$tag" -R "$GITHUB_REPOSITORY" "$path"
+            fi
+          done
+          gh api "$release_url/assets" > "$RUNNER_TEMP/payout-assets.json"
+          for path in publication/*; do
+            asset=$(basename "$path")
+            digest=$(jq -r --arg asset "$asset" '.[] | select(.name == $asset) | .digest' "$RUNNER_TEMP/payout-assets.json")
+            [[ "$digest" == "sha256:$(sha256sum "$path" | cut -d ' ' -f 1)" ]]
+          done
+          if [[ $(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft) == true ]]; then
+            gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false
+          fi

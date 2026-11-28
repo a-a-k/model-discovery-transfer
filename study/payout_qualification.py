@@ -8,6 +8,7 @@ import time
 
 from .campaign import precondition, read
 from .capacity import DEADLINE, rung
+from .combined_score import score_block
 from .live import EVIDENCE, OPERATIONS, Load, require_actions, save
 
 
@@ -58,7 +59,7 @@ def collect(root, output, run_id, run_attempt, source_sha):
                "uses the exact synthetic payout rates. A pass requires at least 99% correct for each class "
                "within 2 seconds, with write effects verified by SQL. The probe covers 36 seconds of each modeled window.", "",
                "| Modeled window | Offered ops/s | Observed starts/s | Reads correct / offered, p95 | "
-               "Credits correct / offered, p95 | Result |",
+               "Credits correct / offered, p95 | Recorded status and objective evidence |",
                "|---:|---:|---:|---|---|---|"]
     for window in WINDOWS:
         folder = root/f"payout-qualification-{window}-attempt-{run_attempt}"
@@ -73,8 +74,23 @@ def collect(root, output, run_id, run_attempt, source_sha):
         if not job or not report or report["status"] == "running":
             reason = job["status"] if job and job["exit"] else "measurement_report_missing"
             report = {**expected, "status": "unresolved", "reason": reason}
-        results.append({**report, "job": job})
         stage = report.get("measurement", {})
+        block = folder/"blocks"/stage.get("block", "load-1")
+        outcomes = score_block(block)["operations"] if (block/"block.json").is_file() else {}
+        bounds = {op: {"correct_lower": outcome["business"]["yes"],
+                       "correct_upper": outcome["business"]["yes"]+outcome["business"]["unknown"],
+                       "offered": outcome["offered"],
+                       "fraction_lower": outcome["business"]["lo"], "fraction_upper": outcome["business"]["hi"]}
+                  for op, outcome in outcomes.items()}
+        evidence = "indeterminate"
+        if any(row["fraction_upper"] is not None and row["fraction_upper"] < .99 for row in bounds.values()):
+            evidence = "observed objective violation"
+        elif report["status"] == "pass" and bounds and all(row["fraction_lower"] is not None and row["fraction_lower"] >= .99 for row in bounds.values()):
+            evidence = "objective met in this probe"
+        database_log = root/"postgresql-diagnostics"/f"{window}.log"
+        db_connection_exhaustion = database_log.is_file() and "remaining connection slots are reserved" in database_log.read_text(encoding="utf-8")
+        results.append({**report, "job": job, "business_bounds": bounds, "objective_evidence": evidence,
+                        "postgresql_connection_slot_exhaustion_witnessed": db_connection_exhaustion})
         observed = stage.get("schedule", {}).get("observed_start_rate")
         actual = f"{observed:.2f}" if observed is not None else "—"
         operations = stage.get("operations", {})
@@ -83,12 +99,34 @@ def collect(root, output, run_id, run_attempt, source_sha):
             data = operations.get(op)
             if data:
                 p95 = f"{data['p95_ms']} ms" if data["p95_ms"] is not None else "—"
-                cells.append(f"{data['correct_by_2s']}/{data['offered']}, {p95}")
+                bound = bounds.get(op)
+                if bound:
+                    lower, upper = bound["correct_lower"], bound["correct_upper"]
+                    count = str(lower) if lower == upper else f"{lower}–{upper}"
+                    fraction = "" if lower == upper else f" ({100*lower/data['offered']:.2f}–{100*upper/data['offered']:.2f}%)"
+                    cells.append(f"{count}/{data['offered']}{fraction}, {p95}")
+                else:
+                    cells.append(f"bounds unavailable, {p95}")
             else:
                 cells.append("—")
         status = f"{report['status']} ({report['reason'].replace('_', ' ')})"
         offered = f"{expected['offered_per_second']:.2f} ({expected['offered_rate_exact']} exact)"
-        summary.append(f"| {window//60} min | {offered} | {actual} | {cells[0]} | {cells[1]} | {status} |")
+        summary.append(f"| {window//60} min | {offered} | {actual} | {cells[0]} | {cells[1]} | {status}. {evidence}. |")
+    summary += ["", "The original cell status and evidence are retained. The credit upper bound includes valid, timely "
+                "acknowledgements that lack audit proof. The lower bound counts credits with verified audit proof. "
+                "Read counts describe observed, timely responses matching the expected fixture. A failed post-load SQL fixture check "
+                "remains recorded in the cell status.", ""]
+    if any(row["postgresql_connection_slot_exhaustion_witnessed"] for row in results):
+        summary += ["PostgreSQL reported only reserved connection slots remaining during the failed audit. The release contains the "
+                    "original diagnostics and number of unknown credits.", ""]
+        for row in results:
+            credit = row.get("measurement", {}).get("operations", {}).get("deposit")
+            proof = row["business_bounds"].get("deposit")
+            if row["postgresql_connection_slot_exhaustion_witnessed"] and credit and proof:
+                unknown = proof["correct_upper"]-proof["correct_lower"]
+                summary += [f"In the {row['payout_window_seconds']//60}-minute profile, {credit['timeouts']:,} credit requests "
+                            f"timed out and {credit['client_status'].get('500', 0):,} returned HTTP 500. "
+                            f"The audit could not verify {unknown:,} otherwise timely credit acknowledgements.", ""]
     save(output/"payout.json", {"system": "fineract", "replicas": REPLICAS, "batch_operations": BATCH_OPERATIONS,
                                "deadline_seconds": DEADLINE, "correctness_threshold": .99, "source_run": run_id,
                                "source_sha": source_sha, "attempt": run_attempt, "cells": results})
