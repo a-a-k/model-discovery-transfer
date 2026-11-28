@@ -9,6 +9,7 @@ import yaml
 
 from .live import EVIDENCE, OPERATIONS, RUNTIME, save
 from .routing import graph_delta
+from .context import observed_union
 from .telemetry import CONTRACTS, bering_spans, witnesses
 
 
@@ -51,7 +52,16 @@ def build(system, seed, source, groups, health):
         folder.mkdir(parents=True,exist_ok=True)
         witness=witnesses(groups,op)
         result[op]={"status":"unavailable","reason":"missing operation entry, mandatory ancestry or store witness"}
+        union_edges=None
+        if not witness and source=="supplement":
+            try:
+                assembly=observed_union(folder/"context",op,groups,binary)
+                if assembly:
+                    witness,union_edges=assembly
+            except (subprocess.SubprocessError,ImportError,OSError,KeyError,ValueError) as e:
+                result[op]={"status":"tool_error","reason":str(e)[:450]}
         if not witness:
+            save(folder/"result.json",result[op])
             continue
         entry,method,path,targets=CONTRACTS[op]
         target="fineract" if system=="fineract" else "ts-order-service"
@@ -91,7 +101,12 @@ def build(system, seed, source, groups, health):
                     folder/"preflight/bering.overlay.yaml","--overlay",dest/"overlay.json",
                     "--discovered-at",spans[0]["start_time"],"--out",dest/"model.json",
                     "--snapshot-out",dest/"snapshot.json",log=log)
-                model=json.loads((dest/"model.json").read_text())
+                model_path=dest/"model.json"
+                model=json.loads(model_path.read_text())
+                if union_edges is not None:
+                    model["edges"]=union_edges
+                    model_path=dest/"derived-context-model.json"
+                    save(model_path,model)
                 counts={s["id"]:s["replicas"] for s in model["services"]}
                 if target in counts and counts[target]!=replicas:
                     raise ValueError("replica overlay inconsistent")
@@ -108,7 +123,7 @@ def build(system, seed, source, groups, health):
                 save(dest/"analysis.json",{"schema_version":"1.3","seed":seed,"trials":30000,
                     "predicate_contract":str((dest/"predicate.json").resolve()),"profiles":profiles,
                     "gate":{"mode":"report","global_threshold":0.0}})
-                binary("sheaft","run","--model",dest/"model.json","--analysis",dest/"analysis.json",
+                binary("sheaft","run","--model",model_path,"--analysis",dest/"analysis.json",
                     "--out-dir",dest/"simulation",log=log)
                 report=json.loads((dest/"simulation/report.json").read_text())
                 values[replicas]={p["name"]:p["simulation"]["endpoint_availability"][endpoint] for p in report["profiles"]}

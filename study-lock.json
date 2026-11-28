@@ -10,6 +10,11 @@
     "version": "v1.0.0",
     "commit": "fa8d9efb35b2ed5ec1d18f60510167767c8fb2bf"
   },
+  "ebpf_study": {
+    "repo": "a-a-k/ebpf-model-discovery-experiments",
+    "commit": "ae2f9cf09be38048163ac82669ab6d42eadbf765",
+    "edge_union": "ebpf_discovery.toolchain_v5.context_edge_union"
+  },
   "pbs": {
     "repo": "MB3R-Lab/mb3r-software-complex-repro",
     "version": "v1.3.3",
