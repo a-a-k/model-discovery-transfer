@@ -16,7 +16,10 @@ case "$1" in
       (cd .run && awk '$2=="k3s" || $2=="*k3s"' k3s-checksums | sha256sum -c -)
       chmod +x .run/k3s
       sudo systemd-run --unit=transfer-k3s "$STUDY_RUNTIME/k3s" server --write-kubeconfig "$KUBECONFIG" --write-kubeconfig-mode 644 --disable traefik --disable servicelb --disable metrics-server
-      for i in {1..60}; do kubectl get nodes >/dev/null 2>&1 && break; sleep 2; done
+      for i in {1..75}; do
+        [[ -n $(kubectl get nodes -o name 2>/dev/null) ]] && break
+        sleep 2
+      done
       kubectl wait --for=condition=Ready nodes --all --timeout=180s
     fi
     kubectl create namespace transfer --dry-run=client -o yaml | kubectl apply -f -
