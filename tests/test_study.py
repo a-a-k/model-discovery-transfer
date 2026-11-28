@@ -4,8 +4,9 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
+from study import campaign
 from study.live import classify, save
 from study.report import report
 from study.readiness import Registry
@@ -15,6 +16,36 @@ from study.telemetry import operation_for, witnesses
 
 
 class Smoke(unittest.TestCase):
+    def test_checked_steady_pair_survives_failed_validation_diagnostics(self):
+        settings={"system":"train-ticket","mode":"pilot","rates":{"normal":1},"deadline":2}
+        seed=3
+        with TemporaryDirectory() as tmp:
+            evidence=Path(tmp)
+
+            def measure(arm,*_args):
+                folder=evidence/"blocks"/arm
+                ops=[{"id":f"{arm}-1","op":"search"},{"id":f"{arm}-2","op":"reserve"}]
+                save(folder/"block.json",{"system":"train-ticket","seed":seed,"role":"validation-normal",
+                    "block":arm,"offered":len(ops)})
+                save(folder/"offered.json",ops)
+                save(folder/"outcomes.json",[{**r,"outcome":True} for r in ops])
+
+            with (
+                patch.object(campaign,"EVIDENCE",evidence), patch.object(campaign,"Load") as load,
+                patch.object(campaign,"precondition"), patch.object(campaign,"subject"),
+                patch.object(campaign,"validate_diagnostics",side_effect=RuntimeError("artificial DB failure")),
+            ):
+                load.return_value.run.side_effect=measure
+                with self.assertRaisesRegex(RuntimeError,"artificial DB failure"):
+                    campaign.observe(settings,seed,"normal","validation")
+                pair=json.loads((evidence/"pair.json").read_text())
+                diagnostic=json.loads((evidence/"validation-diagnostics.json").read_text())
+                self.assertEqual(pair["operations"]["reserve"]["delta"],0)
+                self.assertEqual(diagnostic["status"],"failed")
+                save(evidence/"blocks"/"one"/"outcomes.json",[])
+                with self.assertRaisesRegex(ValueError,"Steady outcomes do not match offered attempts"):
+                    campaign.save_steady_pair(settings,seed,"normal","validation")
+
     def test_one_forecast_is_scored_against_multiple_new_seeds(self):
         with TemporaryDirectory() as tmp:
             root=Path(tmp)/"inputs"

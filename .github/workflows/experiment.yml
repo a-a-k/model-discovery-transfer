@@ -93,13 +93,16 @@ jobs:
           python -m study.report --systems "$SYSTEMS" --repeats "$N" --mode "$MODE"
           cat publication/README.md >> "$GITHUB_STEP_SUMMARY"
           tar -czf evidence.tar.gz -C inputs .
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg sha "$GITHUB_SHA" \
+            --arg evidence "$(sha256sum evidence.tar.gz | cut -d ' ' -f 1)" \
+            '{source_run:$run,source_attempt:$attempt,source_sha:$sha,evidence_sha256:$evidence}' > publication/provenance.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: report-${{ github.run_id }}
+          name: report-${{ github.run_id }}-${{ github.run_attempt }}
           path: publication/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: evidence-${{ github.run_id }}
+          name: evidence-${{ github.run_id }}-${{ github.run_attempt }}
           path: evidence.tar.gz
           compression-level: 0
       - name: Publish versioned evidence and report

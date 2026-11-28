@@ -208,30 +208,38 @@ def phase(load, label, action, args, rows):
     load.reconcile(label)
 
 
-def observe(settings,seed,profile,role):
+def save_steady_pair(settings, seed, profile, role):
+    from .stats import paired
+
     system=settings["system"]
-    test=Load(system,seed,role+"-"+profile)
-    precondition(test)
-    args=schedule(settings,profile)
-    count=round(args[0]*args[1])
-    fast_count=5*math.ceil(max(5,12*args[1])/5)
-    fast=(fast_count/args[1],args[1],args[2])
-    fixtures={s:test.prepare(s,count) for s in ("two","one")}
-    # Prepare both arms while both replicas and the database are healthy.
+    outcomes={}
+    for arm in ("two","one"):
+        folder=EVIDENCE/"blocks"/arm
+        block=read(folder/"block.json")
+        if (block["system"],block["seed"],block["role"],block["block"])!=(system,seed,role+"-"+profile,arm):
+            raise ValueError(f"Unexpected steady block identity for {arm}")
+        offered=read(folder/"offered.json")
+        rows=read(folder/"outcomes.json")
+        expected={r["id"]:r["op"] for r in offered}
+        observed={r["id"]:r["op"] for r in rows}
+        if len(expected)!=block["offered"] or len(offered)!=len(expected) or len(rows)!=len(observed) or observed!=expected:
+            raise ValueError(f"Steady outcomes do not match offered attempts for {arm}")
+        outcomes[arm]=rows
+    summary=paired(outcomes["two"],outcomes["one"],OPERATIONS[system])
+    save(EVIDENCE/"pair.json",{"system":system,"seed":seed,"load":profile,"role":role,"operations":summary,
+        "finished_at":time.time(),"settings":settings})
+
+
+def validate_diagnostics(test, seed, profile, rate, deadline):
+    system=test.system
+    fast_count=5*math.ceil(max(5,12*rate)/5)
+    fast=(fast_count/rate,rate,deadline)
     if seed%2:
-        test.run("two",*args,fixtures["two"])
-    subject(system,"one")
-    test.run("one",*args,fixtures["one"])
-    if seed%2==0:
         subject(system,"two")
-        test.run("two",*args,fixtures["two"])
-    if role=="validation":
-        if seed%2:
-            subject(system,"two")
-        transition_rows={s:test.prepare(s,fast_count) for s in ("withdrawal","restoration")}
-        phase(test,"withdrawal","one",fast,transition_rows["withdrawal"])
-        phase(test,"restoration","two",fast,transition_rows["restoration"])
-    if profile=="normal" and role=="validation":
+    transition_rows={s:test.prepare(s,fast_count) for s in ("withdrawal","restoration")}
+    phase(test,"withdrawal","one",fast,transition_rows["withdrawal"])
+    phase(test,"restoration","two",fast,transition_rows["restoration"])
+    if profile=="normal":
         # Oracle runs only once its storage is available again.
         small=test.prepare("db-control",max(5,round(fast[0]*fast[1])))
         try:
@@ -244,10 +252,34 @@ def observe(settings,seed,profile,role):
                 break
             time.sleep(2)
         test.reconcile("db-control")
-    from .stats import paired
-    summary=paired(read(EVIDENCE/"blocks/two/outcomes.json"),read(EVIDENCE/"blocks/one/outcomes.json"),OPERATIONS[system])
-    save(EVIDENCE/"pair.json",{"system":system,"seed":seed,"load":profile,"role":role,"operations":summary,
-        "finished_at":time.time(),"settings":settings})
+
+
+def observe(settings,seed,profile,role):
+    system=settings["system"]
+    test=Load(system,seed,role+"-"+profile)
+    precondition(test)
+    args=schedule(settings,profile)
+    count=round(args[0]*args[1])
+    fixtures={s:test.prepare(s,count) for s in ("two","one")}
+    # Prepare both arms while both replicas and the database are healthy.
+    if seed%2:
+        test.run("two",*args,fixtures["two"])
+    subject(system,"one")
+    test.run("one",*args,fixtures["one"])
+    if seed%2==0:
+        subject(system,"two")
+        test.run("two",*args,fixtures["two"])
+    save_steady_pair(settings,seed,profile,role)
+    if role=="validation":
+        status_path=EVIDENCE/"validation-diagnostics.json"
+        diagnostic={"system":system,"seed":seed,"load":profile,"status":"in_progress"}
+        save(status_path,diagnostic)
+        try:
+            validate_diagnostics(test,seed,profile,args[1],args[2])
+        except Exception as error:
+            save(status_path,{**diagnostic,"status":"failed","error_type":type(error).__name__})
+            raise
+        save(status_path,{**diagnostic,"status":"completed"})
 
 
 if __name__=="__main__":

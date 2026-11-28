@@ -30,13 +30,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ inputs.source_run }}
+          ATTEMPT: ${{ inputs.source_attempt }}
         run: |
-          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -D inputs
-          mv "inputs/report-$RUN" publication
-          if [[ -f "inputs/evidence-$RUN/evidence.tar.gz" ]]; then
-            cp "inputs/evidence-$RUN/evidence.tar.gz" evidence.tar.gz
+          if gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "report-$RUN-$ATTEMPT" -D publication; then
+            gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "evidence-$RUN-$ATTEMPT"
+            jq -e --arg run "$RUN" --arg attempt "$ATTEMPT" --arg sha "$(jq -r .head_sha /tmp/source-run.json)" \
+              --arg evidence "$(sha256sum evidence.tar.gz | cut -d ' ' -f 1)" \
+              '.source_run==$run and .source_attempt==$attempt and .source_sha==$sha and .evidence_sha256==$evidence' \
+              publication/provenance.json
           else
-            tar -czf evidence.tar.gz -C inputs .
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .run_attempt)
+            if [[ "$ATTEMPT" != 1 || "$latest" != 1 ]]; then
+              echo 'Legacy artifacts cannot verify which attempt produced them.' >&2
+              exit 1
+            fi
+            gh run download "$RUN" -R "$GITHUB_REPOSITORY" -D inputs
+            mv "inputs/report-$RUN" publication
+            if [[ -f "inputs/evidence-$RUN/evidence.tar.gz" ]]; then
+              cp "inputs/evidence-$RUN/evidence.tar.gz" evidence.tar.gz
+            else
+              tar -czf evidence.tar.gz -C inputs .
+            fi
           fi
       - name: Publish preserved data
         env:
@@ -46,8 +60,29 @@ jobs:
         run: |
           tag="study-$RUN-$ATTEMPT"
           mode=$(jq -r .mode publication/results.json)
-          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" -R "$GITHUB_REPOSITORY" publication/* evidence.tar.gz --clobber
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > /tmp/current-release.json 2>/dev/null; then
+            already_published=$(mktemp -d)
+            missing=()
+            for path in publication/* evidence.tar.gz; do
+              asset=$(basename "$path")
+              if ! jq -e --arg asset "$asset" '.assets | any(.name == $asset)' /tmp/current-release.json >/dev/null; then
+                missing+=("$path")
+                continue
+              fi
+              digest=$(jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty' /tmp/current-release.json)
+              if [[ "$digest" == sha256:* ]]; then
+                [[ "$digest" == "sha256:$(sha256sum "$path" | cut -d ' ' -f 1)" ]] || {
+                  echo "Existing release asset has different content: $asset" >&2
+                  exit 1
+                }
+              else
+                gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$asset" -D "$already_published"
+                cmp "$path" "$already_published/$asset"
+              fi
+            done
+            if ((${#missing[@]})); then
+              gh release upload "$tag" -R "$GITHUB_REPOSITORY" "${missing[@]}"
+            fi
           else
             gh release create "$tag" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "$mode series $RUN, attempt $ATTEMPT" --notes-file publication/README.md publication/* evidence.tar.gz
           fi

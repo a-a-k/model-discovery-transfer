@@ -125,6 +125,7 @@ def report(root,out,systems,seeds,mode):
             forecast_costs[k]=forecast_costs.get(k,0)+seconds/60
     controls=[]
     transition_rows=[]
+    diagnostics=[d for _,d in files(root,"validation-diagnostics.json")]
     for path,metadata in files(root,"block.json"):
         if metadata["role"].startswith("validation") and metadata["block"] in ("db-control","withdrawal","restoration"):
             outcome=path.parent/"outcomes.json"
@@ -171,7 +172,7 @@ def report(root,out,systems,seeds,mode):
     data={"mode":mode,"groups":groups,"calibration":settings,"identified_validation_complete":confirmed,
         "workflow_stage_runner_minutes":costs,"discovery_stage_minutes":forecast_costs,"comparator_minutes":comparator_cost,
         "archived_completed_runner_minutes_all_series":completed_minutes,"human_minutes":effort["person_minutes"],"database_controls":controls,
-        "transition_blocks":transition_rows,
+        "transition_blocks":transition_rows,"validation_diagnostics":diagnostics,
         "cost_accuracy_decisions":decisions,
         "economic_verdict":"supported against all registered controls" if confirmed and all(v["verdict"].startswith("supported_")
             for series in decisions.values() for v in series) else (
