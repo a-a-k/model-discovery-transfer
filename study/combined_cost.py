@@ -1,6 +1,7 @@
 """Bound complete, comparable acquisition costs on the registered forecast portfolio."""
 from collections import defaultdict
 import csv
+from datetime import datetime
 import json
 import math
 import os
@@ -113,16 +114,18 @@ def historical_ledger(path=LEDGER):
     return result
 
 
-def historical_personnel(methods, effort, subjects):
+def historical_personnel(methods, effort, subjects, method_subjects=None):
     mappings = {"historical": "graph_exact", "route_replay": "routing", "direct_shrunk": "direct",
                 "first_pair": "direct", **dict.fromkeys(HEALTHY, "b0")}
-    which = {mappings.get(item, item) for item in methods}
+    categories = defaultdict(set, {"common": subjects})
+    for method in methods:
+        categories[mappings.get(method, method)].update((method_subjects or {}).get(method, subjects))
     selected = []
     for row in (effort or {}).get("rows", []):
-        if row["subject"] in {"all", *subjects} and row["method"] in {"common", *which}:
+        if row["method"] in categories and row["subject"] in {"all", *categories[row["method"]]}:
             selected.append({"phase": row["stage"], "category": row["method"], "subject": row["subject"],
                              **band(*row["interval"]), "evidence": row["evidence"]})
-    missing = ({"common", *which}-{"zero"}) - {row["category"] for row in selected}
+    missing = (set(categories)-{"zero"}) - {row["category"] for row in selected}
     for category in sorted(missing):
         selected.append({"subject": "all", "category": category,
                         **details("unmeasured_strategy_personnel", band(), "No complete human preparation record")})
@@ -289,10 +292,17 @@ def compare(methods, accuracy, tolerance, budget, mode):
     return comparisons
 
 
-def hybrid_cost_scope(rows, groups):
+def hybrid_cost_scope(rows, method):
     graph_groups, direct_rows, unassigned = set(), [], 0
+    groups = {}
     for row in rows:
-        sources = [item["forecasts"].get("hybrid", {}).get("source_method") for item in row["operations"].values()]
+        estimates = [item["forecasts"].get(method, {}) for item in row["operations"].values()]
+        unassigned += sum(estimate.get("policy_branch") == "not_prospective" for estimate in estimates)
+        sources = [estimate.get("source_method") for estimate in estimates
+                   if estimate.get("policy_branch") not in ("declared", "not_prospective")]
+        if not sources:
+            continue
+        groups[key(row)] = None
         unassigned += sources.count(None)
         if any(source != "route_replay" for source in sources):
             graph_groups.add(key(row))
@@ -302,12 +312,55 @@ def hybrid_cost_scope(rows, groups):
     return scope, direct_rows, unassigned
 
 
+def declared_deployment_prefix(group, artifact, jobs):
+    """Use physical inventory and the healthy gate, ending before any telemetry stage."""
+    identity = "case-forecast-"+prefix(group)
+    receipt, directory = artifact if artifact else ({}, None)
+    timing = read(directory/"acquisition-timing.json") if directory else {}
+    completed = timing.get("qualification_ended")
+    began = receipt.get("started_at")
+    lower = (completed-began)/60 if type(began) in (int, float) and type(completed) in (int, float) and 0 < began <= completed else 0
+    matches_job = [job for job in jobs if matches(job, identity) and paid(job)]
+    same_attempt = [job for job in matches_job if str(job.get("attempt")) == str(receipt.get("source_attempt"))]
+    # Earlier attempts have no phase receipts for separating setup from telemetry.
+    failed = [job for job in matches_job if job not in same_attempt]
+    upper = None
+    if lower and not failed and len(same_attempt) == 1 and same_attempt[0].get("started_at"):
+        start = datetime.fromisoformat(same_attempt[0]["started_at"].replace("Z", "+00:00")).timestamp()
+        minutes = same_attempt[0].get("minutes")
+        if start <= began and minutes is not None and completed <= start+minutes*60+1:
+            upper = (completed-start)/60
+    return {"unit": identity, "interval": band(lower, upper), "stage": "physical_inventory_and_healthy_gate_prefix",
+            "jobs": job_refs(matches_job), "unattributed_prior_attempts": job_refs(failed),
+            "receipt_present": bool(receipt), "qualification_ended": completed}
+
+
+def declared_registration_cost(doc, runner):
+    declared = doc.get("declared_registration") or {}
+    receipt = declared.get("receipt", {})
+    run = str(receipt.get("registration_run", ""))
+    if not re.fullmatch(r"[1-9][0-9]*", run):
+        return {"subject": "fineract", "method": "declared_fineract",
+                **details("declared_manifest_scope_verification", band(), "No independently identified registration runner receipt")}
+    inline = str(runner.get("run_id")) == run
+    if inline:
+        register_jobs = [job for job in runner.get("jobs", []) if paid(job) and
+                         job.get("group") == "qualification_or_workflow_overhead" and re.search(r"\bregister\b", job.get("job", ""))]
+        interval, jobs = (band(0, 0) if register_jobs else band()), job_refs(register_jobs)
+    else:
+        interval, jobs = historical_run(run)
+    return {"subject": "fineract", "method": "declared_fineract", "run_id": run, "already_in_common_registration": inline,
+            "receipt_sha256": declared.get("sha256"), "source_jobs": jobs,
+            **details("declared_manifest_scope_verification", interval, f"https://github.com/a-a-k/model-discovery-transfer/actions/runs/{run}")}
+
+
 def strategy_cost(method, rows, groups, forecasts, jobs, matrix, seal, effort, history, registration, stopping):
     subjects = {group[0] for group in groups}
     scope = {group: {method} for group in groups}
     direct = []
     prerequisite = []
     setup_methods = {method}
+    method_subjects = None
     missing_hybrid_source = 0
     if method == "zero":
         units = []
@@ -315,26 +368,40 @@ def strategy_cost(method, rows, groups, forecasts, jobs, matrix, seal, effort, h
         direct = direct_units(rows, seal, matrix, jobs, method)
         prerequisite = [forecast_unit(group, forecasts.get(group), jobs, {"b0"}) for group in groups]
         units = direct
-    elif method == "hybrid":
-        scope, required_rows, missing_hybrid_source = hybrid_cost_scope(rows, groups)
+    elif method in ("hybrid", "declared_hybrid"):
+        scope, required_rows, missing_hybrid_source = hybrid_cost_scope(rows, method)
         direct = direct_units(required_rows, seal, matrix, jobs, "direct")
-        setup_methods = {item for items in scope.values() for item in items}
+        method_subjects = defaultdict(set)
+        for group, methods in scope.items():
+            for model in methods:
+                method_subjects[model].add(group[0])
         if direct:
-            setup_methods.add("direct")
-        units = [forecast_unit(group, forecasts.get(group), jobs, scope[group]) for group in scope]+direct
+            method_subjects["direct"].update(row["system"] for row in required_rows if row.get("status") == "qualified")
+        declared_groups = [group for group in groups if method == "declared_hybrid" and group[0] == "fineract"]
+        if declared_groups:
+            method_subjects["declared_fineract"].add("fineract")
+        setup_methods = set(method_subjects)
+        units = [forecast_unit(group, forecasts.get(group), jobs, scope[group]) if group in scope
+                 else declared_deployment_prefix(group, forecasts.get(group), jobs)
+                 for group in groups if group in scope or group in declared_groups]+direct
     else:
         units = [forecast_unit(group, forecasts.get(group), jobs, scope[group]) for group in scope]
 
     aliases = {"historical": "graph_exact", "route_replay": "routing", "direct_shrunk": "direct",
                "first_pair": "direct", **dict.fromkeys(HEALTHY, "b0")}
-    classifications = {"common", *setup_methods, *(aliases[m] for m in setup_methods if m in aliases)}
-    historical = [row for row in history if row["subject"] in {"all", *subjects} and row["method"] in classifications]
-    people = historical_personnel(setup_methods, effort, subjects)
+    classifications = defaultdict(set, {"common": subjects})
+    for setup_method in setup_methods:
+        relevant = (method_subjects or {}).get(setup_method, subjects)
+        classifications[setup_method].update(relevant)
+        if setup_method in aliases:
+            classifications[aliases[setup_method]].update(relevant)
+    historical = [row for row in history if row["method"] in classifications and row["subject"] in {"all", *classifications[row["method"]]}]
+    people = historical_personnel(setup_methods, effort, subjects, method_subjects)
     common_runner = [*historical, details("preregistered_workflow_setup", job_cost(registration, expected=False), job_refs(registration))]
     stopping_cost = band(0, 0)
     if direct and method != "first_pair":
         measured = job_cost(stopping, expected=True)
-        stopping_cost = band(0, measured["hi"]) if method == "hybrid" and len(direct) < sum(row.get("status") == "qualified" for row in rows) else measured
+        stopping_cost = band(0, measured["hi"]) if method in ("hybrid", "declared_hybrid") and len(direct) < sum(row.get("status") == "qualified" for row in rows) else measured
     complete = total([*common_runner, *(unit["interval"] for unit in (*units, *prerequisite)), stopping_cost])
     if missing_hybrid_source:
         complete = band(complete["lo"])
@@ -388,6 +455,8 @@ def assess(doc, runner, effort, *, artifacts, history=None):
                     and re.search(r"\b(plan|register|registration)\b", job.get("job", ""), re.I)]
     planning_and_reporting = [job for job in jobs if job.get("group") == "qualification_or_workflow_overhead" and job not in registration]
     seal = doc.get("direct_seal") or {}
+    if "declared_hybrid" in accuracy and any(group[0] == "fineract" for group in groups):
+        history = [*history, declared_registration_cost(doc, runner)]
     methods = {method: strategy_cost(method, rows, groups, indexed, jobs, matrix, seal, effort, history, registration, stopping)
                for method in accuracy}
     if "zero" in methods:

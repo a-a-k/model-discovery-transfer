@@ -2,8 +2,10 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from study import combined_cost as cost
+from study.effort import human_effort
 from study.live import save
 
 
@@ -41,6 +43,48 @@ def forecast_fixture(root):
 
 
 class CostSmoke(unittest.TestCase):
+    def test_declared_configuration_charges_only_scope_check_and_gate_prefix(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            job = {**forecast_fixture(root), "started_at": "1970-01-01T00:01:30Z", "attempt": 1}
+            save(root/("case-forecast-"+IDENTITY)/"cell.json", {**GROUP, "role": "forecast", "started_at": 100, "source_attempt": 1})
+            rows = [row(condition, "route_replay") for condition in ("k1", "k2")]
+            for item in rows:
+                item["operations"]["read-account"]["forecasts"]["declared_hybrid"] = {
+                    "source_method": "declared_fineract", "policy_branch": "declared"}
+            doc = {"matrix": {"mode": "confirm"}, "rows": rows,
+                   "portfolio_versus_pbs": {m: accuracy(2) for m in ("pbs", "declared_hybrid")},
+                   "declared_registration": {"sha256": "sealed", "receipt": {"registration_run": "46162234732"}}}
+            effort = human_effort(Path(__file__).resolve().parents[1]/"costs/human-effort.csv", ["fineract", "train-ticket"])
+            with patch.object(cost, "historical_run", return_value=(cost.band(1/6, 1/6), [{"id": 123}])) as recorded:
+                result = cost.assess(doc, {"run_id": "7", "jobs": [job]}, effort, artifacts=root, history=[])
+            recorded.assert_called_once_with("46162234732")
+        declared = result["methods"]["declared_hybrid"]
+        self.assertEqual(len(declared["acquisition_batches"]), 1)
+        self.assertEqual(declared["acquisition_batches"][0]["stage"], "physical_inventory_and_healthy_gate_prefix")
+        self.assertAlmostEqual(declared["runner_minutes"]["lo"], 3+1/6)
+        self.assertAlmostEqual(declared["runner_minutes"]["hi"], 190/60+1/6)
+        self.assertIsNone(declared["engineer_minutes"]["hi"])
+        self.assertNotIn("declared_fineract", effort["person_minutes"]["train-ticket"])
+
+    def test_declared_fallback_pays_failed_probes_only_where_needed(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            jobs = [forecast_fixture(root), info(f"direct / case-direct-{IDENTITY}-k1-s101", 15, "direct_and_stopping", job_id=2),
+                    info(f"direct / case-direct-{IDENTITY}-k2-s101", 8, "direct_and_stopping", job_id=3, verdict="failure"),
+                    info("seal wave / seal", 1, "direct_and_stopping", job_id=4)]
+            rows = [row("k1", "route_replay"), row("k2", "zero")]
+            for item, branch, source in zip(rows, ("declared", "hybrid_fallback"), ("declared_fineract", "zero")):
+                item["operations"]["read-account"]["forecasts"]["declared_hybrid"] = {"policy_branch": branch, "source_method": source}
+            doc = {"matrix": {"mode": "confirm", "direct_seeds": [101]}, "rows": rows,
+                   "portfolio_versus_pbs": {m: accuracy(2) for m in ("pbs", "declared_hybrid")},
+                   "direct_seal": {"cells": [{**GROUP, "condition": condition, "seeds": [101]} for condition in ("k1", "k2")]}}
+            result = cost.assess(doc, {"jobs": jobs}, person("common", "pbs", "routing", "graph_exact", "direct"), artifacts=root, history=[])
+        declared = result["methods"]["declared_hybrid"]
+        self.assertEqual([job["id"] for unit in declared["acquisition_batches"] for job in unit["jobs"]], [1, 3])
+        self.assertIsNone(declared["runner_minutes"]["hi"])
+        self.assertEqual(declared["direct_stopping_runner_minutes"]["hi"], 1)
+
     def test_identified_savings_and_pilot_gate(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

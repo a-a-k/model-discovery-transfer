@@ -11,3 +11,5 @@ all,direct,unattended_action_execution,0,0,Published Actions direct and stopping
 all,b0,unattended_action_execution,0,0,The healthy fraction is computed automatically
 all,routing,unattended_action_execution,0,0,The routing calculation is automatic
 all,graph_exact,unattended_action_execution,0,0,The calculation on the acquired graph is automatic
+fineract,declared_fineract,manifest_and_semantics_preparation,,,The Compose and HAProxy implementation and the business-route contract were reviewed and the formula was registered; no contemporaneous human time was kept
+fineract,declared_fineract,unattended_scope_verification,0,0,The configuration registration job verifies the manifests and freezes the numeric predictions automatically
