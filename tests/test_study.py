@@ -4,15 +4,23 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import Mock
 
 from study.live import classify, save
 from study.report import report
+from study.readiness import Registry
 from study.routing import graph_delta
 from study.stats import estimate_direct, paired, metric_bounds
 from study.telemetry import operation_for, witnesses
 
 
 class Smoke(unittest.TestCase):
+    def test_readiness_uses_configured_haproxy_backend_slots(self):
+        registry=Registry("fineract")
+        registry.session=Mock()
+        registry.session.get.return_value.text="# pxname,svname,status,\napplications,BACKEND,UP,\napplications,first,UP,\napplications,second,DOWN,\nreadiness,FRONTEND,OPEN,\n"
+        self.assertEqual(registry.count(),1)
+
     def test_closed_form_on_forty_services_with_and_without_a_bypass(self):
         chain=[{"from":str(i),"to":str(i+1),"kind":"sync","blocking":True} for i in range(39)]
         self.assertAlmostEqual(graph_delta("0",["39"],chain,"20",.8),160)

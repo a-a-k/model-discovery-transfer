@@ -4,16 +4,14 @@ import concurrent.futures
 import hashlib
 import json
 import math
-import os
 from pathlib import Path
 import subprocess
 import threading
 import time
 
-import requests
-
 from .live import EVIDENCE, RUNTIME, Load, OPERATIONS, require_actions, save
 from .model import build
+from .readiness import Registry
 from .telemetry import normalize
 
 
@@ -53,26 +51,12 @@ def calibrate(system, footprint, mode):
 
 
 def runtime_samples(system, done, values):
-    if system=="fineract":
-        ids=subprocess.check_output(["docker","compose","-f","deploy/fineract/compose.yaml","ps","-q","api1","api2"],text=True).split()
-        ips=[subprocess.check_output(["docker","inspect","-f","{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}",cid],text=True).strip() for cid in ids]
-        if len(ips)!=2:
-            raise ValueError("Two Fineract instances required")
-    env={**os.environ,"KUBECONFIG":str((RUNTIME/"kubeconfig").resolve())}
+    registry=Registry(system)
     while not done.is_set():
-        if system=="fineract":
-            states=[]
-            for ip in ips:
-                try:
-                    states.append(requests.get(f"http://{ip}:8080/fineract-provider/api/v1/offices",
-                        auth=("mifos","password"),headers={"Fineract-Platform-TenantId":"default"},timeout=2).status_code==200)
-                except requests.RequestException:
-                    states.append(False)
-        else:
-            endpoints=json.loads(subprocess.check_output(["kubectl","-n","transfer","get","endpoints","ts-order-service","-o","json"],env=env,timeout=8))
-            ready=sum(len(s.get("addresses",[])) for s in endpoints.get("subsets",[]))
-            states=[i<ready for i in range(2)]
-        values.append({"time":time.time(),"ready":sum(states),"desired":2})
+        ready=registry.count()
+        if ready not in (0,1,2):
+            raise ValueError("Unexpected target replica count during healthy calibration")
+        values.append({"time":time.time(),"ready":ready,"desired":2})
         done.wait(2)
 
 

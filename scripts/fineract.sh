@@ -26,7 +26,7 @@ case "$1" in
     ready
     "${dc[@]}" up -d api2
     ;;
-  one) "${dc[@]}" stop -t 2 api2 ;;
+  one) "${dc[@]}" stop -t 2 api2; python -m study.readiness fineract 1 ;;
   two) "${dc[@]}" start api2 ;;
   db-off) "${dc[@]}" stop -t 2 db ;;
   db-on) "${dc[@]}" start db ;;
@@ -37,7 +37,7 @@ case "$1" in
 esac
 if [[ $1 == up || $1 == two ]]; then
   for i in {1..150}; do
-    if "${dc[@]}" exec -T api2 bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /fineract-provider/api/v1/offices HTTP/1.0\r\nAuthorization: Basic bWlmb3M6cGFzc3dvcmQ=\r\nFineract-Platform-TenantId: default\r\n\r\n" >&3; read -r line <&3; [[ "$line" == *" 200 "* ]]'; then exit 0; fi
+    if "${dc[@]}" exec -T api2 bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /fineract-provider/api/v1/offices HTTP/1.0\r\nAuthorization: Basic bWlmb3M6cGFzc3dvcmQ=\r\nFineract-Platform-TenantId: default\r\n\r\n" >&3; read -r line <&3; [[ "$line" == *" 200 "* ]]'; then python -m study.readiness fineract 2; exit 0; fi
     sleep 3
   done
   exit 1

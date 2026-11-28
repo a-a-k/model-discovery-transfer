@@ -39,6 +39,7 @@ case "$1" in
     svcport=$("${kc[@]}" get svc ts-gateway-service -o jsonpath='{.spec.ports[0].port}')
     "${kc[@]}" port-forward svc/ts-gateway-service "18080:$svcport" >.run/forward.log 2>&1 &
     echo $! > .run/forward.pid
+    python -m study.readiness train-ticket 2
     for i in {1..60}; do curl -s -o /dev/null --max-time 2 http://127.0.0.1:18080/ && exit 0; sleep 2; done
     exit 1
     ;;
@@ -46,6 +47,7 @@ case "$1" in
     count=1; if [[ $1 == two ]]; then count=2; fi
     "${kc[@]}" scale deployment/ts-order-service --replicas="$count"
     "${kc[@]}" rollout status deployment/ts-order-service --timeout=300s
+    python -m study.readiness train-ticket "$count"
     ;;
   db-off) "${kc[@]}" scale deployment/tsdb --replicas=0; "${kc[@]}" wait --for=delete pod -l app=tsdb --timeout=90s ;;
   db-on) "${kc[@]}" scale deployment/tsdb --replicas=1; "${kc[@]}" rollout status deployment/tsdb --timeout=120s ;;
