@@ -4,7 +4,7 @@ on:
     inputs:
       system: {required: true, type: string}
       replicas: {required: true, type: number}
-      budget: {required: true, type: number}
+      budget: {required: true, type: string}
 permissions: {contents: read}
 jobs:
   explore:

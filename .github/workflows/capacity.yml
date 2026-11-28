@@ -5,8 +5,8 @@ on:
     inputs:
       budget_minutes:
         description: Setup and measurement time per deployment (15 to 180 minutes)
-        type: number
-        default: 65
+        type: string
+        default: '65'
 permissions: {contents: read}
 jobs:
   register:
@@ -18,7 +18,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUDGET: ${{ inputs.budget_minutes }}
         run: |
-          [[ "$BUDGET" =~ ^[0-9]+$ ]] && (( BUDGET >= 15 && BUDGET <= 180 ))
+          if [[ ! "$BUDGET" =~ ^[1-9][0-9]{1,2}$ ]] || (( BUDGET < 15 || BUDGET > 180 )); then
+            echo 'Enter a deployment budget from 15 to 180 minutes.' >&2
+            exit 2
+          fi
           tag="capacity-$GITHUB_RUN_ID"
           endpoint="repos/$GITHUB_REPOSITORY/git"
           if ! gh api "$endpoint/ref/tags/$tag" --silent 2>/dev/null; then
@@ -73,6 +76,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: report
+    if: ${{ !cancelled() && needs.report.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions: {contents: write}
     steps:
