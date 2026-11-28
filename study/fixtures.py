@@ -118,7 +118,7 @@ class Fixtures:
                     **ROUTE,"tripId":TRIP,"seatType":"3","assurance":"0","foodType":"0"})
         return row
 
-    def audit(self, rows):
+    def audit(self, rows, *, diagnostics=None):
         writes = [row for row in rows if row["op"] in ("deposit", "reserve")]
         if not writes:
             return {}
@@ -136,8 +136,15 @@ class Fixtures:
             joined = ",".join("'"+d+"'" for d in docs)
             query = f"""select contacts_document_number,id,account_id,train_number,left(travel_date,10),status,
                 from_station,to_station from orders where contacts_document_number in ({joined})"""
-        data = subprocess.check_output(["bash",f"scripts/{self.system}.sh","sql",query],
-            text=True, timeout=45).splitlines()
+        process = subprocess.run(["bash", f"scripts/{self.system}.sh", "sql", query],
+                                 capture_output=True, text=True, timeout=45)
+        if diagnostics is not None:
+            diagnostics.update(exit_code=process.returncode, stderr=process.stderr[-4000:],
+                               stdout_rows=len(process.stdout.splitlines()))
+            if self.system == "fineract":
+                diagnostics["connection"] = "local_bootstrap_role_read_only"
+        process.check_returncode()
+        data = process.stdout.splitlines()
         groups = {}
         for line in data:
             columns=line.split("\t")

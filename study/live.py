@@ -125,11 +125,20 @@ class Load:
         starts={e["id"] for e in events if e.get("event")=="start"}
         meta=json.loads((folder/"block.json").read_text())
         def capture(label):
+            details = {"started_at": time.time()}
             try:
-                return self.fixtures.audit(rows)
-            except (subprocess.SubprocessError, ValueError) as exc:
-                (folder/("audit-error-"+label+".txt")).write_text(type(exc).__name__+": "+str(exc)[:300])
+                return self.fixtures.audit(rows, diagnostics=details)
+            except (subprocess.SubprocessError, OSError, ValueError) as exc:
+                details["error_type"] = type(exc).__name__
+                stderr = getattr(exc, "stderr", None)
+                if stderr and "stderr" not in details:
+                    details["stderr"] = stderr.decode(errors="replace")[-4000:] if isinstance(stderr, bytes) else stderr[-4000:]
+                error = details.get("stderr") or str(exc)[:500]
+                (folder/("audit-error-"+label+".txt")).write_text(type(exc).__name__+": "+error, encoding="utf-8")
                 return {}
+            finally:
+                details["completed_at"] = time.time()
+                save(folder/("audit-diagnostics-"+label+".json"), details)
         first_at=time.time()
         first=capture("first")
         save(folder/"audit-first.json",first)

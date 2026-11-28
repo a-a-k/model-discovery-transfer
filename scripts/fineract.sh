@@ -17,6 +17,28 @@ ready() {
   "${dc[@]}" logs --tail=45 api1 gateway
   return 1
 }
+audit_sql() {
+  local query=$1 result rc delay attempt=0
+  for delay in 0 1 3; do
+    if ((delay)); then sleep "$delay"; fi
+    ((attempt+=1))
+    # Use PostgreSQL's reserved local admin slots for the external, read-only observer.
+    # The service's SQL users and pool settings are unchanged during the probe.
+    if result=$(timeout 8 "${dc[@]}" exec -T db sh -ec '
+      export PGCONNECT_TIMEOUT=2 PGAPPNAME=study-audit
+      export PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=5000 -c lock_timeout=2000"
+      exec psql -X -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" -d fineract_default -At -F "$2" -c "$1"
+    ' audit "$query" $'\t'); then
+      printf '%s audit connection attempt %s completed\n' "$(date -u +%FT%TZ)" "$attempt" >&2
+      if [[ -n $result ]]; then printf '%s\n' "$result"; fi
+      return 0
+    else
+      rc=$?
+      printf '%s audit connection attempt %s failed, exit %s\n' "$(date -u +%FT%TZ)" "$attempt" "$rc" >&2
+    fi
+  done
+  return "$rc"
+}
 case "$1" in
   up)
     checkout_subject fineract .run/fineract
@@ -50,7 +72,7 @@ case "$1" in
   db-on) "${dc[@]}" start db ;;
   status) "${dc[@]}" ps -a ;;
   logs) "${dc[@]}" logs --no-color --tail=90 api1 api2 gateway collector ;;
-  sql) shift; "${dc[@]}" exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d fineract_default -At -F $'\t' -c "$1" ;;
+  sql) audit_sql "$2" ;;
   *) exit 2 ;;
 esac
 if [[ $1 == up || $1 == two ]]; then
