@@ -33,6 +33,7 @@ def summary(values, bounds=(0,2000)):
 
 def report(root,out,systems,seeds,mode):
     models={}
+    model_hash={}
     for path,p in files(root,"predictions.json"):
         checksum=(path.parent/"predictions.sha256").read_text().split()[0]
         if hashlib.sha256(path.read_bytes()).hexdigest()!=checksum:
@@ -40,7 +41,9 @@ def report(root,out,systems,seeds,mode):
         key=(p["system"],p["seed"])
         if key in models: raise ValueError("Duplicate prediction")
         models[key]=p
+        model_hash[key]=checksum
     direct={}
+    direct_hash={}
     for path,d in files(root,"direct.json"):
         if path.parent.name!=f"direct-{d['system']}-{d['load']}":
             continue
@@ -50,18 +53,25 @@ def report(root,out,systems,seeds,mode):
         key=(d["system"],d["load"])
         if key not in direct or len(d["seeds"])>len(direct[key]["seeds"]):
             direct[key]=d
+            direct_hash[key]=checksum
     pairs={}
-    for _,p in files(root,"pair.json"):
+    for path,p in files(root,"pair.json"):
         if p["role"]=="validation":
             key=(p["system"],p["seed"],p["load"])
             if key in pairs: raise ValueError("Duplicate validation pair")
-            pairs[key]=p
+            refs={}
+            for method,filename in (("model","predictions.sha256"),("direct","direct.sha256")):
+                proof=path.parent/filename
+                refs[method]=proof.read_text().split()[0] if proof.is_file() else None
+            pairs[key]=(p,refs)
     rows=[]
     for system in systems:
         for seed in seeds:
             pred=models.get((system,seed),{})
             for load in ("normal","elevated"):
-                pair=pairs.get((system,seed,load),{})
+                pair,refs=pairs.get((system,seed,load),({},{ }))
+                model_linked=bool(pair) and refs.get("model")==model_hash.get((system,seed)) and refs.get("model") is not None
+                direct_linked=bool(pair) and refs.get("direct")==direct_hash.get((system,load)) and refs.get("direct") is not None
                 for op in OPERATIONS[system]:
                     truth=pair.get("operations",{}).get(op,{})
                     model=pred.get("pbs",{}).get(op,{})
@@ -76,7 +86,8 @@ def report(root,out,systems,seeds,mode):
                         "observed_lo":truth.get("lo"),"observed_hi":truth.get("hi"),"model_status":model.get("status","missing"),
                         **point}
                     for method,val in point.items():
-                        band=metric_bounds(val,truth["lo"],truth["hi"]) if truth else None
+                        linked=direct_linked if method in ("direct","first_pair") else model_linked
+                        band=metric_bounds(val,truth["lo"],truth["hi"]) if truth and linked else None
                         row[method+"_error_lo"]=band[0] if band else None
                         row[method+"_error_hi"]=band[1] if band else None
                     rows.append(row)
@@ -88,11 +99,11 @@ def report(root,out,systems,seeds,mode):
         for load in ("normal","elevated"):
             for op in OPERATIONS[system]:
                 group=[r for r in rows if (r["system"],r["load"],r["operation"])==(system,load,op)]
-                answers={m:summary([r[m+"_error_lo"] for r in group if r["observed"] is not None and r[m] is not None])
+                answers={m:summary([r[m+"_error_lo"] for r in group if r["observed"] is not None and r[m+"_error_lo"] is not None])
                          for m in ("pbs","b0","direct","routing","graph_exact","first_pair")}
                 paired_errors={}
                 for other in ("b0","direct","routing","graph_exact","first_pair"):
-                    common=[r for r in group if r["observed"] is not None and r["pbs"] is not None and r[other] is not None]
+                    common=[r for r in group if r["observed"] is not None and r["pbs_error_lo"] is not None and r[other+"_error_lo"] is not None]
                     paired_errors[other]=summary([r["pbs_error_lo"]-r[other+"_error_lo"] for r in common],(-2000,2000))
                 groups.append({"system":system,"operation":op,"load":load,"planned":len(group),
                     "observed_points":sum(r["observed"] is not None for r in group),

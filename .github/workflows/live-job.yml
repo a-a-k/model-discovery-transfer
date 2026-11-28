@@ -24,11 +24,15 @@ jobs:
           path: inputs
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         if: inputs.phase == 'validation'
+        id: prediction
+        continue-on-error: true
         with:
           name: pred-${{ inputs.system }}-${{ inputs.seed }}
           path: reference/pred
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         if: inputs.phase == 'validation'
+        id: direct
+        continue-on-error: true
         with:
           name: direct-${{ inputs.system }}-${{ inputs.load }}
           path: reference/direct
@@ -39,12 +43,21 @@ jobs:
           SEED: ${{ inputs.seed }}
           PROFILE: ${{ inputs.load }}
         run: |
-          (cd reference/pred && sha256sum -c predictions.sha256)
-          jq -e --arg s "$SUBJECT" --argjson k "$SEED" '.system==$s and .seed==$k' reference/pred/predictions.json
-          (cd reference/direct && sha256sum -c direct.sha256)
-          jq -e --arg s "$SUBJECT" --arg l "$PROFILE" '.system==$s and .load==$l and .stop==true' reference/direct/direct.json
           mkdir -p evidence
-          cp reference/{pred/predictions,direct/direct}.sha256 evidence/
+          if [[ -f reference/pred/predictions.json ]]; then
+            (cd reference/pred && sha256sum -c predictions.sha256)
+            jq -e --arg s "$SUBJECT" --argjson k "$SEED" '.system==$s and .seed==$k' reference/pred/predictions.json
+            cp reference/pred/predictions.sha256 evidence/
+          else
+            echo missing > evidence/pbs-forecast-status.txt
+          fi
+          if [[ -f reference/direct/direct.json ]]; then
+            (cd reference/direct && sha256sum -c direct.sha256)
+            jq -e --arg s "$SUBJECT" --arg l "$PROFILE" '.system==$s and .load==$l and .stop==true' reference/direct/direct.json
+            cp reference/direct/direct.sha256 evidence/
+          else
+            echo missing > evidence/direct-forecast-status.txt
+          fi
       - name: Run application and observe operations
         env:
           PHASE: ${{ inputs.phase }}

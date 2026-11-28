@@ -43,7 +43,8 @@ jobs:
       footprint: ${{ inputs.footprint }}
       load: ${{ matrix.load }}
   validation:
-    needs: [discovery, direct]
+    needs: [calibration, discovery, direct]
+    if: ${{ !cancelled() && needs.calibration.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
