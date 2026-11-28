@@ -35,7 +35,7 @@ jobs:
           python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
           bash "scripts/$SUBJECT.sh" up "$FOOTPRINT"
           bash "scripts/$SUBJECT.sh" status
-          if [[ -f study/live.py ]]; then python -m study.live qualify --system "$SUBJECT"; fi
+          python -m study.live qualify --system "$SUBJECT"
       - name: Record diagnostic evidence
         if: always()
         env:

@@ -88,7 +88,7 @@ def applications(footprint):
                         {"HOST":"tsdb","PORT":"3306","DATABASE":"ts","USER":"ts","PASSWORD":"study-only"}.items()})
         for entry in c.get("env", []):
             if entry["name"] == "JAVA_TOOL_OPTIONS":
-                entry["value"] += " -Xms40m -Xmx160m -Xss256k -XX:ActiveProcessorCount=2 -XX:+UseSerialGC"
+                entry["value"] += " -Xms40m -Xss512k -XX:+UseSerialGC"
         c["resources"]={"requests":{"cpu":"35m","memory":"110Mi"},"limits":{"memory":"440Mi"}}
         yield obj
 

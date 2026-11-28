@@ -26,9 +26,10 @@ case "$1" in
     python scripts/train_manifest.py infra "$footprint" | kubectl -n transfer apply -f -
     for name in tsdb nacos rabbitmq skywalking; do "${kc[@]}" rollout status deploy/"$name" --timeout=240s; done
     for i in {1..100}; do
-      if "${kc[@]}" exec deploy/tsdb -- mysql -usts -pstudy-only ts -NBe 'select 1' >/dev/null 2>&1; then break; fi
+      if "${kc[@]}" exec deploy/tsdb -- mysql -uts -pstudy-only ts -NBe 'select 1' >/dev/null 2>&1; then break; fi
       sleep 2
     done
+    "${kc[@]}" exec deploy/tsdb -- mysql -uts -pstudy-only ts -NBe 'select 1'
     python scripts/train_manifest.py apps "$footprint" | kubectl -n transfer apply -f -
     # Each pod must be available. Timeouts are infrastructure observations.
     "${kc[@]}" wait --for=condition=Available deployment --all --timeout="${TT_READY_TIMEOUT:-12m}"
@@ -48,6 +49,6 @@ case "$1" in
   db-on) "${kc[@]}" scale deployment/tsdb --replicas=1; "${kc[@]}" rollout status deployment/tsdb --timeout=120s ;;
   status) "${kc[@]}" get deploy,pod -o wide ;;
   logs) "${kc[@]}" get events --sort-by=.lastTimestamp | tail -90; for name in ts-gateway-service ts-order-service ts-preserve-service skywalking; do "${kc[@]}" logs deployment/"$name" --tail=25 2>/dev/null || true; done ;;
-  sql) shift; "${kc[@]}" exec -i deployment/tsdb -- mysql -usts -pstudy-only ts --batch --raw --skip-column-names -e "$1" ;;
+  sql) shift; "${kc[@]}" exec -i deployment/tsdb -- mysql -uts -pstudy-only ts --batch --raw --skip-column-names -e "$1" ;;
   *) exit 2 ;;
 esac
