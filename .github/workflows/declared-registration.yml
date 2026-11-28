@@ -1,0 +1,33 @@
+name: Timestamp the declared Fineract control
+on:
+  workflow_dispatch:
+    inputs:
+      source_run: {type: string, required: true, description: Combined experiment before held-out jobs}
+      source_attempt: {type: number, default: 1, description: Combined experiment attempt}
+permissions: {contents: read, actions: read}
+jobs:
+  register:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ inputs.source_run }}
+      ATTEMPT: ${{ inputs.source_attempt }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - name: Pin predictions and configuration for the original deployment
+        run: |
+          [[ "$RUN" =~ ^[1-9][0-9]*$ && "$ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          sha=$(gh api "$repo/actions/runs/$RUN/attempts/$ATTEMPT" --jq 'select(.path == ".github/workflows/combined.yml")|.head_sha')
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          for f in deploy/fineract/compose.yaml deploy/fineract/haproxy.cfg; do
+            [[ $(git hash-object "$f") == $(gh api "$repo/contents/$f?ref=$sha" --jq .sha) ]]
+          done
+          python -m pip install --quiet requests==2.32.3
+          python -m study.declared_fineract --source-sha "$sha" --source-run "$RUN" --source-attempt "$ATTEMPT" --out declared
+          gh api --paginate --slurp "$repo/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" \
+            | jq -e 'all(.[].jobs[]; ((.name | startswith("validation")) and .started_at != null and .conclusion != "skipped") | not)'
+          cat declared/declared-registration.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: 'declared-registration-${{ inputs.source_run }}-${{ inputs.source_attempt }}', path: declared/, if-no-files-found: error}

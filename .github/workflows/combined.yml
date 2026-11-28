@@ -95,6 +95,7 @@ jobs:
             if [[ -f "$f" ]]; then (cd "$(dirname "$f")" && sha256sum -c --quiet SHA256SUMS); fi
           done
           python -m study.combined_grid register --system "$SYSTEM" --profile "$PROFILE" --replicas "$REPLICAS" --footprint "$FOOTPRINT" --mode "$MODE" --count "$COUNT" --cap "$CAP" --rationale "$RATIONALE" --input artifacts --out registration
+          python -m study.declared_fineract --source-sha "$GITHUB_SHA" --out registration
           cat registration/matrix.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: registration, path: registration/, if-no-files-found: error}
