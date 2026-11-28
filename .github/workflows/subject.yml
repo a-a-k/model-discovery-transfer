@@ -18,18 +18,14 @@ jobs:
       artifact: cal-${{ inputs.system }}
   discovery:
     needs: calibration
-    strategy:
-      fail-fast: false
-      matrix:
-        seed: ${{ fromJSON(inputs.seeds) }}
     uses: ./.github/workflows/live-job.yml
     with:
       phase: discover
       system: ${{ inputs.system }}
       mode: ${{ inputs.mode }}
       footprint: ${{ inputs.footprint }}
-      seed: ${{ matrix.seed }}
-      artifact: pred-${{ inputs.system }}-${{ matrix.seed }}
+      seed: 1
+      artifact: pred-${{ inputs.system }}-1
   direct:
     needs: calibration
     strategy:

@@ -32,7 +32,7 @@ jobs:
         id: prediction
         continue-on-error: true
         with:
-          name: pred-${{ inputs.system }}-${{ inputs.seed }}
+          name: pred-${{ inputs.system }}-1
           path: reference/pred
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         if: inputs.phase == 'validation'
@@ -51,7 +51,7 @@ jobs:
           mkdir -p evidence
           if [[ -f reference/pred/predictions.json ]]; then
             (cd reference/pred && sha256sum -c predictions.sha256)
-            jq -e --arg s "$SUBJECT" --argjson k "$SEED" '.system==$s and .seed==$k' reference/pred/predictions.json
+            jq -e --arg s "$SUBJECT" '.system==$s and .seed==1' reference/pred/predictions.json
             cp reference/pred/predictions.sha256 evidence/
           else
             echo missing > evidence/pbs-forecast-status.txt

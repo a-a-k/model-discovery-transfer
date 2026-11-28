@@ -50,6 +50,14 @@ class Fixtures:
                 "interestPostingPeriodType": 4, "interestCalculationType": 1,
                 "interestCalculationDaysInYearType": 365, "accountingRule": 1, "locale": "en"})
             self.read_account = self.account("read")
+            self.expected_balance=23
+            self.fin(f"savingsaccounts/{self.read_account}/transactions?command=deposit",{
+                "transactionDate":dt.date.today().isoformat(),"transactionAmount":self.expected_balance,
+                "paymentTypeId":1,**FIN_DATE})
+            query=f"select account_balance_derived from m_savings_account where id={self.read_account}"
+            balance=subprocess.check_output(["bash","scripts/fineract.sh","sql",query],text=True,timeout=30)
+            if float(balance.strip())!=self.expected_balance:
+                raise ValueError("Read fixture balance was not established in PostgreSQL")
         else:
             auth = self.ticket("POST", "/api/v1/users/login", {"username": "fdse_microservice", "password": "111111"})
             self.user = auth["userId"]
@@ -72,11 +80,12 @@ class Fixtures:
             raise ValueError(f"{path} rejected: {answer.get('msg')}")
         return answer["data"]
 
-    def item(self, op, tag):
+    def item(self, op, tag, travel_date=None):
         row = {"id": key(tag), "trace": hashlib.sha256(("trace/"+tag).encode()).hexdigest()[:32],
             "op": op, "method": "POST"}
         if op == "read-account":
-            row.update(method="GET", path=FIN+f"savingsaccounts/{self.read_account}", account=self.read_account)
+            row.update(method="GET", path=FIN+f"savingsaccounts/{self.read_account}", account=self.read_account,
+                expected_balance=self.expected_balance)
         elif op == "deposit":
             account = self.account(tag)
             row.update(path=FIN+f"savingsaccounts/{account}/transactions?command=deposit", account=account,
@@ -84,13 +93,13 @@ class Fixtures:
                              "paymentTypeId":1, **FIN_DATE})
         elif op == "search":
             row.update(path="/api/v1/travelservice/trips/left", trip=TRIP, body={"startPlace":ROUTE["from"],
-                "endPlace":ROUTE["to"], "departureTime":self.date})
+                "endPlace":ROUTE["to"], "departureTime":travel_date or self.date})
         else:
             document = row["id"][:18]
             data = self.ticket("POST", "/api/v1/contactservice/contacts", {"accountId":self.user,
                 "name":"Study"+document[:8], "documentType":1, "documentNumber":document,"phoneNumber":"10000000000"})
             row.update(path="/api/v1/preserveservice/preserve", document=document, user=self.user, trip=TRIP,
-                date=self.date, body={"accountId":self.user,"contactsId":data["id"],"date":self.date,
+                date=travel_date or self.date, body={"accountId":self.user,"contactsId":data["id"],"date":travel_date or self.date,
                     **ROUTE,"tripId":TRIP,"seatType":"3","assurance":"0","foodType":"0"})
         return row
 

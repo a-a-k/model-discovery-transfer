@@ -15,7 +15,8 @@ function correct(row, body) {
   switch (row.op) {
     case 'read-account':
       return body.id === row.account && body.currency.code === 'USD' &&
-        body.status.active === true && Number(body.summary.accountBalance || 0) === 0;
+        body.status.active === true && body.summary && typeof body.summary.accountBalance === 'number' &&
+        body.summary.accountBalance === row.expected_balance;
     case 'deposit':
       return Number(body.savingsId) === row.account && Number(body.resourceId) > 0;
     case 'search':

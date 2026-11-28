@@ -9,6 +9,7 @@ from statistics import mean, stdev
 
 from .live import OPERATIONS,save
 from .stats import metric_bounds
+from .effort import human_effort
 
 
 def files(root,name):
@@ -68,10 +69,10 @@ def report(root,out,systems,seeds,mode):
     rows=[]
     for system in systems:
         for seed in seeds:
-            pred=models.get((system,seed),{})
+            pred=models.get((system,1),{})
             for load in ("normal","elevated"):
-                pair,refs=pairs.get((system,seed,load),({},{ }))
-                model_linked=bool(pair) and refs.get("model")==model_hash.get((system,seed)) and refs.get("model") is not None
+                pair,refs=pairs.get((system,seed,load),({},{}))
+                model_linked=bool(pair) and refs.get("model")==model_hash.get((system,1)) and refs.get("model") is not None
                 direct_linked=bool(pair) and refs.get("direct")==direct_hash.get((system,load)) and refs.get("direct") is not None
                 for op in OPERATIONS[system]:
                     truth=pair.get("operations",{}).get(op,{})
@@ -138,6 +139,8 @@ def report(root,out,systems,seeds,mode):
                 (controls if metadata["block"]=="db-control" else transition_rows).append(record)
     ledger=out/"actions-costs.json"
     archived=json.loads(ledger.read_text()) if ledger.is_file() else {}
+    effort=human_effort(Path(__file__).resolve().parents[1]/"costs/human-effort.csv",systems)
+    save(out/"human-effort.json",effort)
     comparator_cost={s:{} for s in systems}
     for system in systems:
         per=comparator_cost[system]
@@ -147,16 +150,22 @@ def report(root,out,systems,seeds,mode):
         per["pbs_discovery_total_minutes"]=costs.get(system+"/discover")
         per["common_pilot_minutes"]=costs.get(system+"/calibrate")
         per["held_out_validation_minutes"]=costs.get(system+"/validation")
+        current=[j for j in archived.get("jobs",[]) if str(j["id"])==str(archived.get("run"))
+                 and f"campaign ({system}) / " in j["job"] and j["conclusion"] not in (None,"skipped") and j["minutes"] is not None]
+        for method,token in (("pbs"," / discovery"),("direct"," / direct ("),("calibration"," / calibration"),("validation"," / validation")):
+            durations=[j["minutes"] for j in current if token in j["job"]]
+            per[method+"_complete_job_minutes"]=sum(durations) if durations else None
     completed_minutes=sum(j["minutes"] for j in archived.get("jobs",[]) if j["minutes"] is not None)
     confirmed=mode=="confirm" and all(g["observed_points"]==g["planned"] for g in groups)
     data={"mode":mode,"groups":groups,"calibration":settings,"identified_validation_complete":confirmed,
         "workflow_stage_runner_minutes":costs,"discovery_stage_minutes":forecast_costs,"comparator_minutes":comparator_cost,
-        "archived_completed_runner_minutes_all_series":completed_minutes,"human_minutes":None,"database_controls":controls,
+        "archived_completed_runner_minutes_all_series":completed_minutes,"human_minutes":effort["person_minutes"],"database_controls":controls,
         "transition_blocks":transition_rows,
-        "economic_verdict":"undetermined; no independently timed human preparation ledger",
-        "model_availability":sum(r["pbs"] is not None for r in rows),"registered_cases":len(rows)}
+        "economic_verdict":"undetermined pending adequate joint accuracy and effort precision",
+        "model_availability":sum(r["pbs"] is not None for r in rows),"registered_cases":len(rows),
+        "unique_pbs_forecasts":len({(r["system"],r["operation"],r["load"]) for r in rows if r["pbs"] is not None})}
     save(out/"results.json",data)
-    lines=["# Transfer study results","",f"Series: {mode}. External paired contrasts: {len(rows)} registered. PBS forecasts: {data['model_availability']}.",
+    lines=["# Transfer study results","",f"Series: {mode}. External paired contrasts: {len(rows)} registered. Distinct PBS forecasts: {data['unique_pbs_forecasts']}.",
         "","| System | Footprint | Normal operations/s | Elevated operations/s | Deadline (s) |","|---|---|---:|---:|---:|"]
     for s,conf in settings.items():
         lines.append(f"| {s} | {conf['footprint']} | {conf['rates']['normal']:.2f} | {conf['rates']['elevated']:.2f} | {conf['deadline']} |")
@@ -184,7 +193,9 @@ def report(root,out,systems,seeds,mode):
                 if subset:
                     numbers=[sum(c[k] for c in subset) for k in ("offered","incorrect","unknown")]
                     lines.append("| "+system+" | "+op+" | "+" | ".join(map(str,numbers))+" |")
-    lines+=["","Economic advantage is undetermined until complete comparable human and compute costs are available.",
+    lines+=["","The comparison buys one fixed portfolio of four forecasts per system and reuses it across all held-out seeds. "
+            "The cost JSON includes whole GitHub job times and every direct stopping look. Human preparation and intervention bounds are in human-effort.json. "
+            "An unrecorded upper bound prevents a total-effort claim.",
             "See comparison.csv for coverage, unknown-outcome bounds and the restricted routing comparison."]
     (out/"README.md").write_text("\n".join(lines)+"\n")
     return data

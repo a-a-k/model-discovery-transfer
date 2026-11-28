@@ -17,9 +17,12 @@ case "$1" in
     mkdir -p .run/telemetry
     if [[ ! -s .run/fineract-provider.war ]]; then
       sum=$(jq -r '.fineract.binary_sha512' study-lock.json)
-      url=https://archive.apache.org/dist/fineract/1.16.1/apache-fineract-bin-1.16.1.tar.gz
       if [[ ! -f .run/fineract.tar.gz ]] || ! echo "$sum  .run/fineract.tar.gz" | sha512sum -c --status -; then
-        curl --fail -L --retry 3 --connect-timeout 12 --speed-limit 16384 --speed-time 30 --max-time 300 -o .run/fineract.tar.gz "$url"
+        for origin in https://dlcdn.apache.org https://downloads.apache.org https://archive.apache.org/dist; do
+          url="$origin/fineract/1.16.1/apache-fineract-bin-1.16.1.tar.gz"
+          if curl --fail -LsS --connect-timeout 12 --speed-limit 16384 --speed-time 30 --max-time 180 -o .run/fineract.tar.gz "$url" &&
+             echo "$sum  .run/fineract.tar.gz" | sha512sum -c --status -; then break; fi
+        done
       fi
       echo "$sum  .run/fineract.tar.gz" | sha512sum -c -
       tar -xOzf .run/fineract.tar.gz apache-fineract-bin-1.16.1/fineract-provider.war > .run/fineract-provider.war

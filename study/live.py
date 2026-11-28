@@ -1,6 +1,7 @@
 """A GitHub-only, open-arrival workload and its independent audit."""
 import argparse
 import concurrent.futures
+import datetime as dt
 import json
 import math
 import os
@@ -55,9 +56,13 @@ class Load:
         read,write=OPERATIONS[self.system]
         ops=[write if i%5==4 else read for i in range(count)]
         random.Random(f"{self.seed}/{block}").shuffle(ops)
+        travel_date=None
+        if self.system=="train-ticket" and block in ("two","one"):
+            offset=(int(block=="one")+(self.seed//2)%2)%2
+            travel_date=(dt.date.fromisoformat(self.fixtures.date)+dt.timedelta(days=offset)).isoformat()
         def build(pair):
             i,op=pair
-            return self.fixtures.item(op,f"{self.namespace}/{block}/{i}")
+            return self.fixtures.item(op,f"{self.namespace}/{block}/{i}",travel_date)
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
             return list(pool.map(build,enumerate(ops)))
 

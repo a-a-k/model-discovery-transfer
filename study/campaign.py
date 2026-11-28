@@ -204,22 +204,20 @@ def observe(settings,seed,profile,role):
     fast_count=5*math.ceil(max(5,12*args[1])/5)
     fast=(fast_count/args[1],args[1],args[2])
     fixtures={s:test.prepare(s,count) for s in ("two","one")}
-    if role=="validation":
-        fixtures.update({s:test.prepare(s,fast_count) for s in ("withdrawal","restoration")})
     # Prepare both arms while both replicas and the database are healthy.
     if seed%2:
         test.run("two",*args,fixtures["two"])
-    if role=="validation":
-        phase(test,"withdrawal","one",fast,fixtures["withdrawal"])
-    else:
-        subject(system,"one")
+    subject(system,"one")
     test.run("one",*args,fixtures["one"])
-    if role=="validation":
-        phase(test,"restoration","two",fast,fixtures["restoration"])
-    elif seed%2==0:
-        subject(system,"two")
     if seed%2==0:
+        subject(system,"two")
         test.run("two",*args,fixtures["two"])
+    if role=="validation":
+        if seed%2:
+            subject(system,"two")
+        transition_rows={s:test.prepare(s,fast_count) for s in ("withdrawal","restoration")}
+        phase(test,"withdrawal","one",fast,transition_rows["withdrawal"])
+        phase(test,"restoration","two",fast,transition_rows["restoration"])
     if profile=="normal" and role=="validation":
         # Oracle runs only once its storage is available again.
         small=test.prepare("db-control",max(5,round(fast[0]*fast[1])))
