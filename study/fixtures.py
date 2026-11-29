@@ -59,11 +59,15 @@ class Fixtures:
             if float(balance.strip())!=self.expected_balance:
                 raise ValueError("Read fixture balance was not established in PostgreSQL")
         else:
-            auth = self.ticket("POST", "/api/v1/users/login", {"username": "fdse_microservice", "password": "111111"})
-            self.user = auth["userId"]
-            self.headers["Authorization"] = "Bearer " + auth["token"]
+            self.refresh_ticket_identity()
             self.date = (dt.date.today() + dt.timedelta(days=7)).isoformat()
             self.ticket_pool = []
+
+    def refresh_ticket_identity(self):
+        self.headers.pop("Authorization", None)
+        auth = self.ticket("POST", "/api/v1/users/login", {"username": "fdse_microservice", "password": "111111"})
+        self.user = auth["userId"]
+        self.headers["Authorization"] = "Bearer " + auth["token"]
 
     def register_ticket_user(self, index):
         username = "capacity" + key(f"{self.namespace}/{index}")[:18]

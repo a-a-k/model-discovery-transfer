@@ -172,7 +172,7 @@ def stop(inventory, chosen):
     return verify_stop(inventory, selected)
 
 
-def restore(inventory, chosen):
+def restore(inventory, chosen, *, rollout_timeout=300):
     require_actions()
     selected = set(chosen)
     if not selected <= {s["id"] for s in inventory["slots"]}:
@@ -185,4 +185,5 @@ def restore(inventory, chosen):
         for name in targets:
             invoke([*KUBE, "scale", "deployment/" + name, f"--replicas={counts[name]}"])
         for name in targets:
-            invoke([*KUBE, "rollout", "status", "deployment/" + name, "--timeout=300s"], timeout=320)
+            invoke([*KUBE, "rollout", "status", "deployment/" + name, f"--timeout={rollout_timeout}s"],
+                   timeout=rollout_timeout+20)

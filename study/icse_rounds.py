@@ -137,8 +137,9 @@ def restore_round(system, replicas, inventory, chosen):
     # reconnects. The outgoing healthy probe verifies that readiness is real.
     service_by_slot = {slot["id"]: slot["service"] for slot in inventory["slots"]}
     infrastructure = [slot for slot in chosen if service_by_slot[slot] in ("db", "tsdb", "nacos", "rabbitmq")]
+    rollout_timeout = 42*60 if system == "train-ticket" else 300
     if infrastructure:
-        restore(inventory, infrastructure)
+        restore(inventory, infrastructure, rollout_timeout=rollout_timeout)
         if any(service_by_slot[slot] in ("db", "tsdb") for slot in infrastructure):
             until = time.monotonic()+180
             while True:
@@ -156,19 +157,22 @@ def restore_round(system, replicas, inventory, chosen):
                 time.sleep(3)
     remaining = sorted(set(chosen)-set(infrastructure))
     if remaining:
-        restore(inventory, remaining)
+        restore(inventory, remaining, rollout_timeout=rollout_timeout)
     restore_connection(system, replicas)
 
 
 def verify_health(load, number, date_index):
     label = f"health-{number:03}"
     when = date_for(load, date_index) if load.system == "train-ticket" else None
+    if when is not None:
+        load.fixtures.refresh_ticket_identity()
+        load.fixtures.ticket_pool = [load.fixtures.register_ticket_user(label)]
     rows = load.prepare(label, 5, travel_date=when)
     raw = load.run(label, 5, 1, 60, rows, defer=True)
     client = read_client_events(EVIDENCE/"blocks"/label/"client.jsonl")
     if raw["started"] != 5 or len(client) != 5 or any(event.get("ack") is not True for event in client):
         raise ValueError("Search/read or reserve/deposit health probe failed before injection")
-    return {"requests": 5, "started_at": raw["started_at"], "ended_at": raw["ended_at"]}
+    return {"requests": 5, "started_at": raw["started_at"], "ended_at": raw["ended_at"], "travel_date": when}
 
 
 def worker(cell, wave):
