@@ -286,7 +286,8 @@ def publish(args):
         groups.setdefault((series["replicas"], series["condition"]), []).append(series)
     text = ["# ICSE-NIER repeated random-outage series", "",
             f"Campaign {state['campaign']}. Stage {state['mode']}. Wave {state['wave']}. New confirmed rounds {new}.",
-            f"Target {state['target']} fault rounds per independent series. Source forecast run {state['forecast_run']}.", "",
+            f"Target {state['target']} fault rounds per independent series. Source forecast run {state['forecast_run']}.",
+            f"Experiment source revision `{state['source_sha']}` is pinned by `icse-rounds-source-{state['campaign']}`.", "",
             "| Replicas | Level | Finished series | Measured rounds | PBS HTTP availability | Live mean | Between-series SD |",
             "|---:|---|---:|---:|---:|---:|---:|"]
     for (copies, condition), rows in groups.items():

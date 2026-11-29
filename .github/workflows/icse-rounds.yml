@@ -56,7 +56,9 @@ jobs:
             (cd source && grep '  state.json.gz$' SHA256SUMS | sha256sum -c)
             observed=(--previous source/state.json.gz)
           else
-            gh api --method POST "$endpoint/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+            if ! gh api "$endpoint/ref/tags/$tag" --silent 2>/dev/null; then
+              gh api --method POST "$endpoint/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+            fi
             gh release download "icse-replication-$FORECAST_RUN-1" --dir source -p results.json -p SHA256SUMS
             (cd source && grep '  results.json$' SHA256SUMS | sha256sum -c)
             observed=(--forecast source/results.json)
@@ -129,7 +131,7 @@ jobs:
           cat publication/README.md >> "$GITHUB_STEP_SUMMARY"
           (cd publication && sha256sum README.md progress.json state.json.gz > SHA256SUMS)
           tag="icse-rounds-$CAMPAIGN-w$WAVE"
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease \
+          gh release create "$tag" --target "${{ github.event.repository.default_branch }}" --prerelease \
             --title "ICSE repeated outages $SYSTEM $MODE — $CAMPAIGN wave $WAVE" \
             --notes-file publication/README.md publication/*
       - if: steps.report.outputs.continue == 'true'
