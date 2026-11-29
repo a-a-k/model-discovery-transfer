@@ -28,6 +28,13 @@ def fineract_group(op, source="native", sql=True):
 
 
 class CombinedModelSmoke(unittest.TestCase):
+    def test_icse_train_route_requires_the_observed_fare_and_seat_chain(self):
+        for op in ("search", "reserve"):
+            _, _, _, required = model.operation_contract("train-ticket", op, complete_train_route=True)
+            self.assertTrue({"ts-route-service", "ts-price-service", "ts-seat-service",
+                             "ts-order-service", "ts-config-service", "tsdb"} <= set(required))
+            self.assertNotIn("ts-order-other-service", required)
+
     def test_random_counts_and_named_withdrawal_have_distinct_estimands(self):
         slots, conditions = model.slot_design("fineract", 2, fineract_inventory(), None)
         self.assertEqual(set(conditions), {"healthy", "k1", "k2", "k3", "k4", "withdraw"})

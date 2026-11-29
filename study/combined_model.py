@@ -51,10 +51,18 @@ def slot_design(system, replicas, inventory, withdrawal_slot, *, random_only=Fal
     return dict(sorted(slots.items())), conditions
 
 
-def operation_contract(system, op):
+def operation_contract(system, op, *, complete_train_route=False):
     service, method, path, targets = CONTRACTS[op]
     if system == "fineract":
         return "gateway", method, path, (service, "db")
+    if complete_train_route:
+        # The released G1234 route obtains travel details, fares and residual
+        # seats synchronously. Seat allocation calls the G-series order tier and
+        # reads the DirectTicketAllocationProportion configuration.
+        route = ("ts-travel-service", "ts-basic-service", "ts-station-service", "ts-train-service",
+                 "ts-route-service", "ts-price-service", "ts-seat-service", "ts-order-service",
+                 "ts-config-service")
+        targets = (*targets, *route)
     # Both operations use the full deployment's shared relational store. A SQL audit alone cannot
     # create a new trace edge to it. Missing observed reachability censors the model forecast.
     return service, method, path, tuple(dict.fromkeys((*targets, "tsdb")))
@@ -276,7 +284,7 @@ def forecast(folder, counts, timestamp, op, contract, signature, conditions, nam
 def fit_operation(folder, system, op, groups, slots, conditions, seed, docs, supplemental, *,
                   mysql_service=None, pbs_only=False):
     counts = dict(Counter(slots.values()))
-    contract = operation_contract(system, op)
+    contract = operation_contract(system, op, complete_train_route=pbs_only)
     entry, method, path, mandatory = contract
     required = set(mandatory)
     signature = f"{entry}:{method} {path}"

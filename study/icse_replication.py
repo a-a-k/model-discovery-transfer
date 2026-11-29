@@ -21,7 +21,7 @@ from .live import EVIDENCE, OPERATIONS, Load, read_client_events, require_action
 PROFILES = {"fineract": ("hour", 3), "train-ticket": ("segment", 49)}
 
 
-def cells(system, draws):
+def cells(system, draws, seed_base=1):
     result = []
     for name, (profile, singleton_slots) in PROFILES.items():
         if system not in ("both", name):
@@ -32,7 +32,7 @@ def cells(system, draws):
             key = f"{name}-r{replicas}"
             result.append({**subject, "id": f"{key}-model", "kind": "model", "seed": 9001})
             for k, fractions in distinct_levels(n).items():
-                for seed in range(1, draws+1):
+                for seed in range(seed_base, seed_base+draws):
                     result.append({**subject, "id": f"{key}-k{k}-s{seed}", "kind": "live", "seed": seed,
                                    "condition": f"k{k}", "nominal_fractions": fractions, "stopped": k})
     if len(result) > 256:
@@ -238,6 +238,7 @@ def main():
     build = commands.add_parser("matrix")
     build.add_argument("--system", choices=(*PROFILES, "both"), required=True)
     build.add_argument("--draws", choices=(2, 25), type=int, required=True)
+    build.add_argument("--seed-base", type=int, default=1)
     build.add_argument("--output", type=Path, required=True)
     measure = commands.add_parser("execute")
     measure.add_argument("--cell", type=json.loads, required=True)
@@ -247,7 +248,9 @@ def main():
     publication.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "matrix":
-        registration = cells(args.system, args.draws)
+        if args.seed_base < 1:
+            parser.error("--seed-base must be positive")
+        registration = cells(args.system, args.draws, args.seed_base)
         save(args.output, registration)
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             output.write(f"matrix={json.dumps({'include': registration}, separators=(',', ':'))}\n")

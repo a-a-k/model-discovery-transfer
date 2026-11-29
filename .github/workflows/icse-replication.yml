@@ -12,6 +12,10 @@ on:
         options: ['2', '25']
         default: '2'
         description: Two-draw pilot or historical 25 seeds (one system per dispatch)
+      seed_base:
+        type: number
+        default: 1
+        description: First seed of the independent live validation set
 permissions: {contents: read}
 jobs:
   register:
@@ -26,10 +30,11 @@ jobs:
         env:
           SYSTEM: ${{ inputs.system }}
           DRAWS: ${{ inputs.draws }}
+          SEED_BASE: ${{ inputs.seed_base }}
           GH_TOKEN: ${{ github.token }}
         run: |
           python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
-          python -m study.icse_replication matrix --system "$SYSTEM" --draws "$DRAWS" --output registration/conditions.json
+          python -m study.icse_replication matrix --system "$SYSTEM" --draws "$DRAWS" --seed-base "$SEED_BASE" --output registration/conditions.json
           tag="icse-replication-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
