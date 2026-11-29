@@ -8,6 +8,14 @@ The live outcome is the share of attempted HTTP requests that avoid a server err
 
 The workloads are the bank payout at 138.89 operations/s and the full railway sale segment at 19.83 operations/s, using the operation mixes documented below. The published workloads use 36 and 29 seconds per window, respectively. Initial railway setup uses the short functional check, two full-rate warm-up windows and a 60-second rest. Fixture preparation precedes the injected fault. The GitHub matrix can run the two-draw setup pilot on both systems together, or the 25 historical seeds on either system separately. The number of live windows per seed differs from the original 450 because each live draw has its own deployment. [Actions workflow](.github/workflows/icse-replication.yml)
 
+### Random-outage results
+
+All 200 scheduled Fineract fault draws yielded a measurement. With one API instance, observed availability and the PBS forecast were zero at every physical failure count. With three API instances, PBS predicted 60.10% at nominal 10% and 29.98% at nominal 30%. Live availability was 67.46% and 35.50%, respectively. Both agreed at zero for the three higher levels. [Fineract measurements and forecast](https://github.com/a-a-k/model-discovery-transfer/releases/tag/icse-replication-46234278411-1)
+
+Train Ticket yielded 235 of 250 scheduled fault measurements, with paired predictions at all ten combinations of replica regime and failure level. Fifteen setups stopped before a fault mask was applied. At nominal 10%, with one order instance PBS predicted 60.21% and the live mean was 20.00%. With three order instances the corresponding values were 56.72% and 28.03%. The actual draws stopped five of 49 and six of 51 instances, respectively. At nominal 30%, both deployments measured zero availability while PBS predicted about 19%. The descriptive curve correlation was 0.929. The level-specific errors show that agreement on the direction of the curve leaves material errors at lower failure levels. [Train Ticket measurements and forecast](https://github.com/a-a-k/model-discovery-transfer/releases/tag/icse-replication-46236249730-1)
+
+The reports provide the failure masks, eligible counts, availability and bias for each condition, and records for unresolved runs. [Setup pilot](https://github.com/a-a-k/model-discovery-transfer/releases/tag/icse-replication-46233567096-1)
+
 ## Earlier transfer and workload studies
 
 Can a model discovered from healthy traces predict the effect of actual outages on Apache Fineract and Train Ticket? The combined design repeats the earlier model-versus-live availability experiment and adds the cost and accuracy of forecasting late or incorrect business operations. Both questions use the pinned Procrustes, Bering and Sheaft (PBS) pipeline and the same independent observations wherever their conditions match. [Combined experiment](#combined-experiment) · [Pinned software](study-lock.json)
