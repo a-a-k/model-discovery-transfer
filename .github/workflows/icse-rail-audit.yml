@@ -1,0 +1,30 @@
+name: ICSE Train Ticket implementation audit
+on: workflow_dispatch
+permissions: {actions: read, contents: write}
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - name: Retrieve the original graphs, fault masks and HTTP events
+        run: |
+          source_run=46236249730
+          gh release download "icse-replication-$source_run-1" --dir original -p results.json -p SHA256SUMS
+          (cd original && grep '  results.json$' SHA256SUMS | sha256sum -c)
+          gh run download "$source_run" --dir evidence \
+            -p 'raw-1-train-ticket-*-model' \
+            -p 'raw-1-train-ticket-r1-k5-s*' -p 'raw-1-train-ticket-r1-k15-s*' \
+            -p 'raw-1-train-ticket-r3-k6-s*' -p 'raw-1-train-ticket-r3-k16-s*'
+      - name: Compare prediction and HTTP results on identical physical masks
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          python -m study.icse_rail_audit --raw evidence --results original/results.json --output audit
+          cat audit/README.md >> "$GITHUB_STEP_SUMMARY"
+          (cd audit && sha256sum README.md audit.json > SHA256SUMS)
+          gh release create "icse-rail-audit-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --target "$GITHUB_SHA" --prerelease --title "Train Ticket archived-mask audit" \
+            --notes-file audit/README.md audit/*
