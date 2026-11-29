@@ -127,7 +127,7 @@ jobs:
           python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
           python -m study.icse_rounds publish --registration registration/state.json.gz --artifacts results --output publication
           cat publication/README.md >> "$GITHUB_STEP_SUMMARY"
-          (cd publication && sha256sum README.md state.json.gz > SHA256SUMS)
+          (cd publication && sha256sum README.md progress.json state.json.gz > SHA256SUMS)
           tag="icse-rounds-$CAMPAIGN-w$WAVE"
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease \
             --title "ICSE repeated outages $SYSTEM $MODE — $CAMPAIGN wave $WAVE" \

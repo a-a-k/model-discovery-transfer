@@ -301,6 +301,10 @@ def publish(args):
                     f"{expect:.2%} | {observed} | {spread} |")
     pending = bool(planned_jobs(state))
     continue_ = state["mode"] == "full" and pending and state["consecutive_stalled_waves"] < 2
+    save(args.output/"progress.json", {"campaign": state["campaign"], "system": state["system"],
+        "wave": state["wave"], "complete": not pending, "continues": continue_, "new": new,
+        "observed": sum(len(row["rounds"]) for row in state["series"].values()),
+        "target": len(state["series"])*state["target"]})
     text += ["", "Live means weight completed series equally. The checkpoint includes every observed fault mask, "
              "HTTP count, restoration duration, and setup failure.", ""]
     (args.output/"README.md").write_text("\n".join(text), encoding="utf-8")
