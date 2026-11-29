@@ -109,7 +109,17 @@ def capture(system, replicas):
                 slots.append({"id": f"{name}#{i}", "service": name, "pod": pod["pod"], "uid": pod["uid"]})
     else:
         raise ValueError(f"Unknown study system {system}")
-    return {"system": system, "replicas": replicas, "slots": slots}
+    inventory = {"system": system, "replicas": replicas, "slots": slots}
+    if system == "train-ticket":
+        service = json.loads(invoke([*KUBE, "get", "service", "tsdb", "-o", "json"]))
+        spec = service["spec"]
+        if (service["metadata"]["namespace"] != "transfer" or spec.get("selector") != {"app": "tsdb"}
+                or "tsdb" not in counts or not spec.get("clusterIP") or spec["clusterIP"] == "None"
+                or not any(port["port"] == 3306 and port.get("protocol", "TCP") == "TCP" for port in spec["ports"])):
+            raise ValueError("Train Ticket MySQL Service does not match the observed deployment")
+        inventory["mysql_service"] = {"id": "tsdb", "address": spec["clusterIP"], "port": 3306,
+                                      "uid": service["metadata"]["uid"]}
+    return inventory
 
 
 def verify_stop(inventory, chosen, timeout=120):

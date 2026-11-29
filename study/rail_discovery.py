@@ -1,4 +1,4 @@
-"""One full Train Ticket deployment for supplemental healthy observability."""
+"""Check discovery and a qualified planned withdrawal on one full Train Ticket deployment."""
 import argparse
 from contextlib import contextmanager
 from fractions import Fraction
@@ -12,10 +12,10 @@ import time
 
 from .campaign import precondition, read, training_groups
 from .capacity import rung
-from .combined_campaign import date_for, schedule
-from .combined_faults import capture, named_slot
+from .combined_campaign import date_for, restore_connection, schedule
+from .combined_faults import capture, named_slot, restore, stop, verify_stop
 from .combined_model import METHODS, acquire
-from .combined_score import interval, score_block
+from .combined_score import interval, score_block, score_pair
 from .live import EVIDENCE, OPERATIONS, Load, read_client_events, require_actions, save
 from .rail_qualification import prewarm_evidence, verify_trip_fixture
 from .readiness import wait
@@ -69,12 +69,12 @@ def final_reservations(block):
     return counts
 
 
-def segment(load, batch, index, until):
+def segment(load, batch, index, until, replicas=REPLICAS):
     when = date_for(load, index)
     label = f"load-{index}"
     stock = verify_trip_fixture(load, when, batch["writes"])
     save(EVIDENCE/f"stock-{label}.json", stock)
-    record = rung(load, REPLICAS, Fraction(**batch["rate"]), index, until, seconds=batch["seconds"], ticket_users=batch["writes"])
+    record = rung(load, replicas, Fraction(**batch["rate"]), index, until, seconds=batch["seconds"], ticket_users=batch["writes"])
     folder = EVIDENCE/"blocks"/label
     metrics = score_block(folder) if (folder/"block.json").is_file() else None
     return {"target_qualification": record, "stock": stock, "score": metrics,
@@ -133,10 +133,37 @@ def capture_stable(until):
     return None, {"status": "unverified", "errors": errors}
 
 
+def measure_withdrawal(load, batch, until, inventory, healthy, result, receipt):
+    chosen = [named_slot(SYSTEM)]
+    receipt.update(status="incomplete", chosen=chosen, registered_at=time.time())
+    path = EVIDENCE/"withdrawal-mask.json"
+    save(path, receipt)
+    try:
+        receipt["before_traffic"] = stop(inventory, chosen)
+        wait(SYSTEM, REPLICAS-1, timeout=180)
+        receipt["window"] = segment(load, batch, 5, until, replicas=REPLICAS-1)
+        receipt["after_traffic"] = verify_stop(inventory, chosen, timeout=5)
+        if receipt["window"]["score"]:
+            healthy_dir = EVIDENCE/"blocks"/healthy["block"]
+            fault_dir = EVIDENCE/"blocks"/receipt["window"]["block"]
+            pair = score_pair(healthy_dir, fault_dir)
+            receipt["outcomes"] = pair["operations"]
+            receipt["forecast_harm_per_1000"] = {
+                op: {method: result["operations"][op][method]["withdraw"].get("harm_per_1000")
+                     for method in METHODS} for op in OPS}
+            receipt["status"] = "observed"
+    finally:
+        save(path, receipt)
+        restore(inventory, chosen)
+        restore_connection(SYSTEM, REPLICAS)
+        receipt["restored"] = True
+        save(path, receipt)
+
+
 def measure():
     batch = schedule(SYSTEM, PROFILE, FOOTPRINT)
     until = time.monotonic()+60*BUDGET_MINUTES
-    report = {"scope": "supplemental_healthy_observability", "status": "starting", "single_shared_deployment": True,
+    report = {"scope": "supplemental_observability_and_planned_withdrawal", "status": "starting", "single_shared_deployment": True,
               "primary_qualification_unchanged": True, "seed": SEED, "batch": batch, "timing": {}, "trace_inputs": {},
               "registered_rest_seconds": REST_SECONDS, "source_run": os.environ["GITHUB_RUN_ID"],
               "source_attempt": os.environ["GITHUB_RUN_ATTEMPT"], "source_sha": os.environ["GITHUB_SHA"]}
@@ -233,7 +260,7 @@ def measure():
             save(EVIDENCE/"inventory.json", inventory)
             with phase("pbs_install"):
                 subprocess.run(["bash", "scripts/pbs.sh"], check=True, timeout=150)
-            with phase("unchanged_combined_model"):
+            with phase("combined_model"):
                 result = acquire(SYSTEM, SEED, REPLICAS, inventory, native, supplement,
                                  withdrawal_slot=named_slot(SYSTEM), batch=batch)
         except ERRORS as error:
@@ -244,7 +271,7 @@ def measure():
             op: {metric: interval(value[metric]["lo"], value[metric]["hi"]) for metric in ("http", "business")}
             for op, value in (report["segment_a"]["score"] or {}).get("operations", {}).items()}
         result["produced_at"] = time.time()
-        result["intended_use"] = "zero-fault structural predictions and measured segment A reference only"
+        result["intended_use"] = "structural predictions and measured segment A reference"
         result["model_input_windows"] = {"native": ["native_segment_a"],
             "obi_when_acquired": ["obi_segment_a", "obi_short_diagnostic"]}
         result["trace_inputs"] = report["trace_inputs"]
@@ -272,7 +299,9 @@ def measure():
             if inventory and before_b:
                 initial = {slot["id"]: (slot["service"], slot["uid"]) for slot in inventory["slots"]}
                 current = {slot["id"]: (slot["service"], slot["uid"]) for slot in before_b["slots"]}
-                same_frame = {key: value[0] for key, value in current.items()} == {key: value[0] for key, value in initial.items()}
+                same_frame = ({key: value[0] for key, value in current.items()}
+                              == {key: value[0] for key, value in initial.items()}
+                              and inventory.get("mysql_service") == before_b.get("mysql_service"))
                 report["slots_with_new_runtime_identity_before_b"] = sorted(key for key in initial if initial[key] != current.get(key))
             report["evaluation_frame_matches_forecast"] = same_frame
         with phase("fresh_fixed_rate_segment_b"):
@@ -283,9 +312,19 @@ def measure():
                 if start <= result["produced_at"]:
                     raise ValueError("Evaluation began before forecast seal")
                 report["absolute_same_deployment_comparison"] = comparison(result if same_frame else {**result, "operations": {}}, observed)
-        report["status"] = "complete" if observed and same_frame and not report.get("model_error") and all(
+        modeled = all(
             result.get("operations", {}).get(op, {}).get("pbs", {}).get("healthy", {}).get("status") == "forecast"
-            and any(evidence["selected_groups"] for evidence in target_coverage[op].values()) for op in OPS) else "partial"
+            and any(evidence["selected_groups"] for evidence in target_coverage[op].values()) for op in OPS)
+        report["withdrawal"] = {"status": "skipped", "reason": "forecast_or_qualified_healthy_reference_missing"}
+        if same_frame and modeled and report["segment_b"]["target_qualification"]["status"] == "pass":
+            with phase("planned_order_replica_withdrawal"):
+                current, proof = capture_stable(until)
+                if current and current == before_b:
+                    report["withdrawal"] = {}
+                    measure_withdrawal(load, batch, until, current, report["segment_b"], result, report["withdrawal"])
+                else:
+                    report["withdrawal"] = {"status": "skipped", "reason": "evaluation_instances_changed", "inventory": proof}
+        report["status"] = "complete" if report["withdrawal"]["status"] == "observed" else "partial"
     except ERRORS as error:
         report["failure"] = {"phase": report.get("active_phase"), **error_details(error)}
         report["status"] = "partial"
@@ -302,7 +341,7 @@ def render(report):
             return "—"
         return f"{scale*value['lo']:.3g}" if value["lo"] == value["hi"] else f"[{scale*value['lo']:.3g}, {scale*value['hi']:.3g}]"
 
-    out = ["# Supplemental Train Ticket healthy observability", "",
+    out = ["# Supplemental Train Ticket observability and planned withdrawal", "",
            "A single full deployment used two order-service replicas. The segment schedule offered 575 attempts in 29 seconds "
            "at 575/29 operations per second, with 460 searches and 115 reservations. The client deadline was 2 seconds.", "",
            "The short prewarm and short eBPF diagnostic use a lower rate and a 60-second diagnostic deadline. "
@@ -340,6 +379,16 @@ def render(report):
             out.append(f"- **{name.replace('_', ' ')}**. {report[name]['error_type']}. {report[name]['error']}")
     if report.get("evaluation_frame_matches_forecast") is False:
         out.append("- The evaluation full frame could not be matched to the forecast frame. Absolute observations and the measured-rate reference remain available where recorded.")
+    withdrawal = report.get("withdrawal", {})
+    if withdrawal:
+        out += ["", "## Planned order replica withdrawal", "",
+                "The withdrawal uses the same deployment as segment B and applies after a passing healthy window. "
+                "The figures describe the stable one-replica window. A separate campaign would be needed to estimate variation across deployments.", "",
+                f"Status **{withdrawal['status']}**. {withdrawal.get('reason', '').replace('_', ' ')}"]
+        for op, outcomes in withdrawal.get("outcomes", {}).items():
+            predicted = withdrawal["forecast_harm_per_1000"][op]["pbs"]
+            out.append(f"- **{op}**. Actual additional late or incorrect operations per 1,000 "
+                       f"{fmt(outcomes['business_harm_per_1000'])}. PBS forecast {predicted}.")
     return "\n".join(out)+"\n"
 
 

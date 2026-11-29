@@ -1,4 +1,4 @@
-name: Supplemental Train Ticket healthy observability
+name: Train Ticket observability and planned withdrawal
 on: workflow_dispatch
 permissions: {contents: read}
 jobs:
@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {persist-credentials: false}
-      - name: Collect and score healthy evidence on one full deployment
+      - name: Collect traces and score qualified windows on one full deployment
         run: |
           mkdir -p evidence
           { uname -sr; nproc; free -m; df -h /; } > evidence/runner.txt
@@ -78,5 +78,5 @@ jobs:
           cp "$RUNNER_TEMP/rail-discovery-sha" publication/SHA256SUMS
           tag="rail-discovery-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha) == "$GITHUB_SHA" ]]
-          gh release create "$tag" --verify-tag --prerelease --title "Train Ticket healthy observability $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" \
+          gh release create "$tag" --verify-tag --prerelease --title "Train Ticket observability and planned withdrawal $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" \
             --notes-file publication/README.md publication/*

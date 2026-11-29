@@ -10,7 +10,6 @@ import time
 import yaml
 
 from .campaign import read
-from .context import observed_union
 from .live import EVIDENCE, OPERATIONS, require_actions, save
 from .model import binary, inventory as runtime_inventory
 from .telemetry import CONTRACTS, bering_spans, operation_for
@@ -85,7 +84,15 @@ def adjacency(edges):
     return result
 
 
-def trace_evidence(groups, op, inventory_services):
+def matches_mysql(span, endpoint):
+    fields = span["attributes"]
+    return (endpoint is not None and span["kind"] == "client"
+            and fields.get("db.system.name", fields.get("db.system")) == "mysql"
+            and fields.get("server.address") == endpoint["address"]
+            and str(fields.get("server.port")) == str(endpoint["port"]))
+
+
+def trace_evidence(groups, op, inventory_services, mysql_service=None):
     """Bind only matching server roots and retain witnessed per-trace blocking paths."""
     expected_service, method, _, _ = CONTRACTS[op]
     witnesses, trace_graphs, operation_groups = [], [], []
@@ -116,6 +123,8 @@ def trace_evidence(groups, op, inventory_services):
                 db_system = str(fields.get("db.system.name", fields.get("db.system", ""))).lower()
                 if db_system in ("postgresql", "postgres") and span["service"] == "fineract":
                     sql.append(span["span_id"])
+                if span["service"] in inventory_services and matches_mysql(span, mysql_service):
+                    edges.setdefault(span["service"], set()).add(mysql_service["id"])
                 for child in children.get(span["span_id"], []):
                     if (span["service"] != child["service"] and span["service"] in inventory_services
                             and child["service"] in inventory_services and not {span["kind"], child["kind"]} & {"producer", "consumer"}):
@@ -127,6 +136,24 @@ def trace_evidence(groups, op, inventory_services):
         if selected:
             operation_groups.append({**group, "spans": list(selected.values())})
     return witnesses, trace_graphs, operation_groups
+
+
+def rail_mysql_edges(operation_groups, mysql_service, services):
+    """Resolve SQL client spans to the Service observed on this runner."""
+    if mysql_service is None or mysql_service["id"] not in services:
+        return [], []
+    witnesses = {}
+    for group in operation_groups:
+        for span in group["spans"]:
+            caller = span["service"]
+            if caller not in services or not matches_mysql(span, mysql_service):
+                continue
+            witnesses.setdefault(caller, {"source": group["source"], "trace_id": span["trace_id"],
+                                           "span_id": span["span_id"], "caller": caller, "peer": mysql_service})
+    edges = [{"from": caller, "to": mysql_service["id"], "kind": "sync", "blocking": True,
+              "attributes": {"evidence": "matched-mysql-client-span"}}
+             for caller in sorted(witnesses)]
+    return edges, [witnesses[caller] for caller in sorted(witnesses)]
 
 
 def declared_fineract_edges():
@@ -248,14 +275,14 @@ def forecast(folder, counts, timestamp, op, contract, signature, conditions, nam
     return fitted, results
 
 
-def fit_operation(folder, system, op, groups, slots, conditions, seed, docs, supplemental):
+def fit_operation(folder, system, op, groups, slots, conditions, seed, docs, supplemental, *, mysql_service=None):
     counts = dict(Counter(slots.values()))
     contract = operation_contract(system, op)
     entry, method, path, mandatory = contract
     required = set(mandatory)
     signature = f"{entry}:{method} {path}"
     started = time.monotonic()
-    roots, trace_graphs, rooted_groups = trace_evidence(groups, op, counts)
+    roots, trace_graphs, rooted_groups = trace_evidence(groups, op, counts, mysql_service)
     stats = {"acquired_groups": dict(Counter(group["source"] for group in groups if group["op"] == op)),
              "matched_roots": len(roots), "operation_witnesses": str(folder/"witnesses.json"),
              "external_entry": entry, "mandatory_targets": list(mandatory)}
@@ -286,7 +313,13 @@ def fit_operation(folder, system, op, groups, slots, conditions, seed, docs, sup
     stage_start = time.monotonic()
     stage = "bering_trace_discovery"
     try:
-        spans = bering_spans(rooted_groups, op)
+        operation_groups = rooted_groups
+        if system == "train-ticket" and supplemental:
+            # The joint trace view can introduce observed services absent from the native view.
+            rooted_ids = {(root["source"], root["trace"]) for root in roots}
+            operation_groups = [group for group in groups if group["op"] == op and any(
+                (group["source"], span["trace_id"]) in rooted_ids for span in group["spans"])]
+        spans = bering_spans(operation_groups, op)
         timestamp = min(span["start_time"] for span in spans)
         save(folder/"observations.json", {"spans": spans})
         binary("bering", "discover", "--input", folder/"observations.json", "--out", folder/"observed.json",
@@ -294,14 +327,6 @@ def fit_operation(folder, system, op, groups, slots, conditions, seed, docs, sup
         observed = read(folder/"observed.json")
         stats["bering_trace_discovery_seconds"] = time.monotonic()-stage_start
         edges = observed["edges"]
-        if system == "train-ticket" and supplemental and not required <= reached(entry, adjacency(edges)):
-            stage = "published_observed_edge_union"
-            union_started = time.monotonic()
-            merged = observed_union(folder/"context", op, groups, binary)
-            stats["observed_edge_union_seconds"] = time.monotonic()-union_started
-            if merged:
-                witness, edges = merged
-                stats["context_union"] = witness
         stats["non_inventory_observed_services"] = sorted({service["id"] for service in observed["services"]}-set(counts))
         scoped = []
         for edge in edges:
@@ -312,6 +337,12 @@ def fit_operation(folder, system, op, groups, slots, conditions, seed, docs, sup
             declared = declared_fineract_edges()
             pairs = {(edge["from"], edge["to"]) for edge in declared}
             scoped = [edge for edge in scoped if (edge["from"], edge["to"]) not in pairs]+declared
+        if system == "train-ticket":
+            observed_services = ({service["id"] for service in observed["services"]} | {"tsdb"}) & set(counts)
+            sql_edges, proof = rail_mysql_edges(operation_groups, mysql_service, observed_services)
+            scoped.extend(sql_edges)
+            stats["http_graph_source"] = "joint_trace_view" if supplemental else "native_rooted_traces"
+            stats["mysql_client_witnesses"] = proof
         graph = adjacency(scoped)
         reachable = reached(entry, graph)
         stats["reachable_services"] = sorted(reachable)
@@ -393,7 +424,9 @@ def acquire(system, seed, replicas, inventory, windows, supplemental, *, withdra
     def fit(source, op, groups):
         output = folder/source/op
         output.mkdir(parents=True)
-        result, diagnostics = fit_operation(output, system, op, groups, slots, conditions, seed, docs, source == "supplement")
+        options = {"mysql_service": inventory.get("mysql_service")} if system == "train-ticket" else {}
+        result, diagnostics = fit_operation(output, system, op, groups, slots, conditions, seed, docs,
+                                            source == "supplement", **options)
         save(output/"diagnostics.json", diagnostics)
         save(output/"forecasts.json", result)
         return result, diagnostics

@@ -65,6 +65,42 @@ class CombinedModelSmoke(unittest.TestCase):
         roots, _, _ = model.trace_evidence([group], "deposit", {"fineract", "db", "gateway"})
         self.assertEqual(roots[0]["postgresql_spans"], [])
 
+    def test_rail_supplement_keeps_new_services_and_matches_the_database_peer(self):
+        op = "reserve"
+        entry, method, route, other = model.CONTRACTS[op]
+        peer = {"id": "tsdb", "address": "192.0.2.3", "port": 3306}
+        tid = "a"*32
+        root = {"trace_id": tid, "span_id": "a"*16, "parent_span_id": "", "kind": "server",
+                "service": entry, "name": route, "attributes": {"http.route": route, "http.request.method": method},
+                "start_time": "2025-01-01T00:00:00Z", "end_time": "2025-01-01T00:00:01Z"}
+        sql = {**root, "span_id": "b"*16, "service": "ts-order-service", "kind": "client",
+               "attributes": {"db.system.name": "mysql", "server.address": peer["address"], "server.port": 3306}}
+        unrelated = {**sql, "span_id": "c"*16, "service": "ts-contacts-service",
+                     "attributes": {**sql["attributes"], "server.address": "192.0.2.4"}}
+        groups = [{"op": op, "source": "obi", "spans": [root, sql, unrelated]}]
+        slots = {service: service for service in (entry, *other, "tsdb")}
+        http_edges = [{"id": target, "from": entry, "to": target, "kind": "sync", "blocking": True} for target in other]
+
+        def bering(_name, *_args, log):
+            folder = log.parent
+            observed = model.read(folder/"observations.json")["spans"]
+            self.assertIn("ts-order-service", {span["service"] for span in observed})
+            model.save(folder/"observed.json", {"services": [{"id": name} for name in slots if name != "tsdb"],
+                                                "edges": http_edges})
+
+        def forecast(folder, *_args):
+            graph = model.read(folder/"topology.json")
+            self.assertIn("tsdb", model.reached(entry, model.adjacency(graph["edges"])))
+            self.assertEqual([edge["from"] for edge in graph["edges"] if edge["to"] == "tsdb"], ["ts-order-service"])
+            return graph, {"healthy": {"availability": 1}}
+
+        with TemporaryDirectory() as tmp, patch.object(model, "binary", side_effect=bering), \
+                patch.object(model, "preflight"), patch.object(model, "forecast", side_effect=forecast):
+            _, diagnostic = model.fit_operation(Path(tmp), "train-ticket", op, groups, slots, {"healthy": {"k": 0}},
+                                                 1, lambda: [], True, mysql_service=peer)
+        self.assertEqual(diagnostic["status"], "forecast")
+        self.assertEqual(diagnostic["mysql_client_witnesses"][0]["span_id"], sql["span_id"])
+
     def test_unwitnessed_train_ticket_route_preserves_every_condition(self):
         inventory = {"system": "train-ticket", "replicas": 2, "slots": [
             {"id": service+"#"+str(index), "service": service} for service, index in (
