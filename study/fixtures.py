@@ -93,14 +93,14 @@ class Fixtures:
             raise ValueError(f"{path} rejected: {answer.get('msg')}")
         return answer["data"]
 
-    def item(self, op, tag, travel_date=None, customer=None):
+    def item(self, op, tag, travel_date=None, customer=None, *, deposit_account=None):
         row = {"id": key(tag), "trace": hashlib.sha256(("trace/"+tag).encode()).hexdigest()[:32],
             "op": op, "method": "POST"}
         if op == "read-account":
             row.update(method="GET", path=FIN+f"savingsaccounts/{self.read_account}", account=self.read_account,
                 expected_balance=self.expected_balance)
         elif op == "deposit":
-            account = self.account(tag)
+            account = self.account(tag) if deposit_account is None else deposit_account
             row.update(path=FIN+f"savingsaccounts/{account}/transactions?command=deposit", account=account,
                        body={"transactionDate": dt.date.today().isoformat(), "transactionAmount": 17,
                              "paymentTypeId":1, **FIN_DATE})

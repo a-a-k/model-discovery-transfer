@@ -52,7 +52,7 @@ class Load:
         self.namespace=key(label)
         self.fixtures=Fixtures(system,self.namespace)
 
-    def prepare(self, block, count, *, travel_date=None, until=None):
+    def prepare(self, block, count, *, travel_date=None, until=None, deposit_accounts=None):
         read,write=OPERATIONS[self.system]
         ops=[write if i%5==4 else read for i in range(count)]
         random.Random(f"{self.seed}/{block}").shuffle(ops)
@@ -63,11 +63,18 @@ class Load:
             travel_date=(dt.date.fromisoformat(self.fixtures.date)+dt.timedelta(days=10)).isoformat()
         pool_users=getattr(self.fixtures,"ticket_pool",[])
         customers={i:pool_users[n%len(pool_users)] for n,i in enumerate(i for i,op in enumerate(ops) if op==write)} if pool_users else {}
+        accounts = {}
+        if deposit_accounts is not None:
+            writes = [i for i, op in enumerate(ops) if op == write]
+            if self.system != "fineract" or len(writes) != len(deposit_accounts) or len(set(deposit_accounts)) != len(writes):
+                raise ValueError("A reused Fineract cohort needs one distinct account per deposit")
+            accounts = dict(zip(writes, deposit_accounts))
         def build(pair):
             i,op=pair
             if until is not None and time.monotonic()>=until:
                 raise TimeoutError("Fixture preparation exhausted its time budget")
-            return self.fixtures.item(op,f"{self.namespace}/{block}/{i}",travel_date,customers.get(i))
+            options = {"deposit_account": accounts[i]} if i in accounts else {}
+            return self.fixtures.item(op,f"{self.namespace}/{block}/{i}",travel_date,customers.get(i),**options)
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
             return list(pool.map(build,enumerate(ops)))
 

@@ -4,8 +4,10 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import Mock
 
 from study import icse_rounds
+from study.live import Load
 
 
 class RepeatedRoundSmoke(unittest.TestCase):
@@ -29,3 +31,15 @@ class RepeatedRoundSmoke(unittest.TestCase):
     def test_persisted_sampling_frame_has_same_digest_as_runtime_tuples(self):
         self.assertEqual(icse_rounds.frame_digest([["api1", "fineract"]]),
                          icse_rounds.frame_digest([("api1", "fineract")]))
+
+    def test_each_repeated_payout_deposits_to_distinct_existing_accounts(self):
+        load = Load.__new__(Load)
+        load.system, load.seed, load.namespace = "fineract", 1, "smoke"
+        load.fixtures = Mock(ticket_pool=[])
+        load.fixtures.item.side_effect = lambda op, tag, when, user, **kw: {"op": op, "id": tag, **kw}
+        first = load.prepare("round-1", 10, deposit_accounts=[101, 202])
+        second = load.prepare("round-2", 10, deposit_accounts=[101, 202])
+        self.assertEqual({row["deposit_account"] for row in first if row["op"] == "deposit"}, {101, 202})
+        self.assertFalse({row["id"] for row in first} & {row["id"] for row in second})
+        with self.assertRaises(ValueError):
+            load.prepare("round-3", 10, deposit_accounts=[101, 101])

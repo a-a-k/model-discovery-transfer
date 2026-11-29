@@ -161,13 +161,14 @@ def restore_round(system, replicas, inventory, chosen):
     restore_connection(system, replicas)
 
 
-def verify_health(load, number, date_index):
+def verify_health(load, number, date_index, probe_account):
     label = f"health-{number:03}"
     when = date_for(load, date_index) if load.system == "train-ticket" else None
     if when is not None:
         load.fixtures.refresh_ticket_identity()
         load.fixtures.ticket_pool = [load.fixtures.register_ticket_user(label)]
-    rows = load.prepare(label, 5, travel_date=when)
+    rows = load.prepare(label, 5, travel_date=when,
+                        deposit_accounts=[probe_account] if probe_account is not None else None)
     raw = load.run(label, 5, 1, 60, rows, defer=True)
     client = read_client_events(EVIDENCE/"blocks"/label/"client.jsonl")
     if raw["started"] != 5 or len(client) != 5 or any(event.get("ack") is not True for event in client):
@@ -196,7 +197,10 @@ def worker(cell, wave):
             for i in (1, 2):
                 controlled_block(load, batch, f"warm-{i}", i)
             time.sleep(60)
-        result["baseline"] = availability("healthy", controlled_block(load, batch, "healthy", 3))
+        rows = physical_contract(load, "healthy", batch, 3)
+        bank_accounts = [row["account"] for row in rows if row["op"] == "deposit"] if system == "fineract" else None
+        probe_account = load.fixtures.account("recovery-probe") if bank_accounts is not None else None
+        result["baseline"] = availability("healthy", send_block(load, "healthy", batch, rows))
         checkpoint(path, result)
         cycles = []
         for number in range(cell["first_round"], cell["target"]+1):
@@ -209,8 +213,9 @@ def worker(cell, wave):
             # Keep dates within the tested booking horizon. Each round gets new
             # users and a separate operation ID regardless of the travel date.
             date_index = 1+(number-1)%7
-            probe = verify_health(load, number, date_index)
-            rows = physical_contract(load, label, batch, date_index)
+            probe = verify_health(load, number, date_index, probe_account)
+            rows = (load.prepare(label, batch["offered"], deposit_accounts=bank_accounts) if bank_accounts is not None
+                    else physical_contract(load, label, batch, date_index))
             inventory = stable_inventory(system, replicas, cell["slots"])
             if frame_digest(frame(inventory)) != cell["frame_sha256"]:
                 raise ValueError("Physical inventory differs from the frozen forecast")
