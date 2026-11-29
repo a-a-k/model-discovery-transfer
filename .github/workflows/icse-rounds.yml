@@ -1,0 +1,140 @@
+name: ICSE-NIER repeated random outages
+run-name: ICSE repeats / ${{ inputs.system }} / ${{ inputs.mode }} / ${{ inputs.campaign || github.run_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        type: choice
+        options: [fineract, train-ticket]
+        required: true
+      mode:
+        type: choice
+        options: [pilot, full]
+        required: true
+      forecast_run:
+        type: string
+        required: true
+        description: Completed ICSE replication run that supplies the frozen PBS forecast
+      campaign:
+        type: string
+        description: Automatically supplied by a continuation
+      previous:
+        type: string
+        description: Release tag of the previous checkpoint
+permissions: {contents: read}
+concurrency:
+  group: icse-rounds-${{ inputs.campaign || github.run_id }}
+  cancel-in-progress: false
+env:
+  SYSTEM: ${{ inputs.system }}
+  MODE: ${{ inputs.mode }}
+  FORECAST_RUN: ${{ inputs.forecast_run }}
+  CAMPAIGN: ${{ inputs.campaign || github.run_id }}
+jobs:
+  register:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions: {contents: write}
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      wave: ${{ steps.matrix.outputs.wave }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - id: matrix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ inputs.previous }}
+        run: |
+          [[ $CAMPAIGN =~ ^[0-9]+$ && $FORECAST_RUN =~ ^[0-9]+$ ]]
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          tag="icse-rounds-source-$CAMPAIGN"
+          endpoint="repos/$GITHUB_REPOSITORY/git"
+          if [[ -n $PREVIOUS ]]; then
+            [[ $PREVIOUS =~ ^icse-rounds-${CAMPAIGN}-w[0-9]+$ ]]
+            gh release download "$PREVIOUS" --dir source -p state.json.gz -p SHA256SUMS
+            (cd source && grep '  state.json.gz$' SHA256SUMS | sha256sum -c)
+            observed=(--previous source/state.json.gz)
+          else
+            gh api --method POST "$endpoint/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+            gh release download "icse-replication-$FORECAST_RUN-1" --dir source -p results.json -p SHA256SUMS
+            (cd source && grep '  results.json$' SHA256SUMS | sha256sum -c)
+            observed=(--forecast source/results.json)
+          fi
+          [[ $(gh api "$endpoint/ref/tags/$tag" --jq .object.sha) == "$GITHUB_SHA" ]]
+          python -m study.icse_rounds prepare --system "$SYSTEM" --mode "$MODE" --campaign "$CAMPAIGN" \
+            --forecast-run "$FORECAST_RUN" --output registration/state.json.gz "${observed[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: registration
+          path: registration/state.json.gz
+          if-no-files-found: error
+  series:
+    needs: register
+    name: ${{ matrix.id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.register.outputs.matrix) }}
+    env:
+      CELL: ${{ toJSON(matrix) }}
+      WAVE: ${{ needs.register.outputs.wave }}
+      TT_READY_TIMEOUT: 42m
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        if: matrix.system == 'fineract'
+        with:
+          path: .run/fineract.tar.gz
+          key: fineract-official-1.16.1-85fdb4b1
+      - name: Measure and restore until the series or runner budget ends
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          timeout --kill-after=20s 345m python -u -m study.icse_rounds worker --cell "$CELL" --wave "$WAVE"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: round-${{ matrix.id }}
+          path: evidence/round-worker.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() && inputs.mode == 'pilot' }}
+        with:
+          name: pilot-client-${{ matrix.id }}
+          path: evidence/blocks/
+          if-no-files-found: warn
+  publish:
+    needs: [register, series]
+    if: ${{ !cancelled() && needs.register.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions: {contents: write, actions: write}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WAVE: ${{ needs.register.outputs.wave }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: registration, path: registration}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {pattern: 'round-*', path: results}
+      - id: report
+        name: Seal every completed round and publish the checkpoint
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          python -m study.icse_rounds publish --registration registration/state.json.gz --artifacts results --output publication
+          cat publication/README.md >> "$GITHUB_STEP_SUMMARY"
+          (cd publication && sha256sum README.md state.json.gz > SHA256SUMS)
+          tag="icse-rounds-$CAMPAIGN-w$WAVE"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease \
+            --title "ICSE repeated outages $SYSTEM $MODE — $CAMPAIGN wave $WAVE" \
+            --notes-file publication/README.md publication/*
+      - if: steps.report.outputs.continue == 'true'
+        name: Dispatch the remaining registered rounds
+        run: |
+          gh workflow run icse-rounds.yml --ref "icse-rounds-source-$CAMPAIGN" \
+            -f system="$SYSTEM" -f mode="$MODE" -f forecast_run="$FORECAST_RUN" \
+            -f campaign="$CAMPAIGN" -f previous="icse-rounds-$CAMPAIGN-w$WAVE"
