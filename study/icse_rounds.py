@@ -161,19 +161,28 @@ def restore_round(system, replicas, inventory, chosen):
     restore_connection(system, replicas)
 
 
-def verify_health(load, number, date_index, probe_account):
-    label = f"health-{number:03}"
+def verify_health(load, number, date_index, probe_account, finish_by):
     when = date_for(load, date_index) if load.system == "train-ticket" else None
-    if when is not None:
-        load.fixtures.refresh_ticket_identity()
-        load.fixtures.ticket_pool = [load.fixtures.register_ticket_user(label)]
-    rows = load.prepare(label, 5, travel_date=when,
-                        deposit_accounts=[probe_account] if probe_account is not None else None)
-    raw = load.run(label, 5, 1, 60, rows, defer=True)
-    client = read_client_events(EVIDENCE/"blocks"/label/"client.jsonl")
-    if raw["started"] != 5 or len(client) != 5 or any(event.get("ack") is not True for event in client):
-        raise ValueError("Search/read or reserve/deposit health probe failed before injection")
-    return {"requests": 5, "started_at": raw["started_at"], "ended_at": raw["ended_at"], "travel_date": when}
+    until = min(time.monotonic()+240, finish_by)
+    attempts = []
+    while time.monotonic() < until:
+        label = f"health-{number:03}-{len(attempts)+1:02}"
+        try:
+            if when is not None:
+                load.fixtures.refresh_ticket_identity()
+                load.fixtures.ticket_pool = [load.fixtures.register_ticket_user(label)]
+            rows = load.prepare(label, 5, travel_date=when,
+                                deposit_accounts=[probe_account] if probe_account is not None else None)
+            raw = load.run(label, 5, 1, 60, rows, defer=True)
+            client = read_client_events(EVIDENCE/"blocks"/label/"client.jsonl")
+            if raw["started"] == len(client) == 5 and all(event.get("ack") is True for event in client):
+                return {"requests": 5, "started_at": raw["started_at"], "ended_at": raw["ended_at"],
+                        "travel_date": when, "previous_failed_probes": attempts}
+            attempts.append({"statuses": dict(Counter(event["status"] for event in client))})
+        except ERRORS as error:
+            attempts.append({"error": type(error).__name__, "text": str(error)[:240]})
+        time.sleep(min(5, max(0, until-time.monotonic())))
+    raise RuntimeError(f"Application did not pass the pre-fault functional probe: {attempts[-3:]}")
 
 
 def worker(cell, wave):
@@ -213,7 +222,7 @@ def worker(cell, wave):
             # Keep dates within the tested booking horizon. Each round gets new
             # users and a separate operation ID regardless of the travel date.
             date_index = 1+(number-1)%7
-            probe = verify_health(load, number, date_index, probe_account)
+            probe = verify_health(load, number, date_index, probe_account, finish_by)
             rows = (load.prepare(label, batch["offered"], deposit_accounts=bank_accounts) if bank_accounts is not None
                     else physical_contract(load, label, batch, date_index))
             inventory = stable_inventory(system, replicas, cell["slots"])
@@ -242,7 +251,8 @@ def worker(cell, wave):
             # durable in the checkpoint. Keep the first raw round on this VM.
             if number != cell["first_round"]:
                 shutil.rmtree(EVIDENCE/"blocks"/label)
-                shutil.rmtree(EVIDENCE/"blocks"/f"health-{number:03}")
+                for folder in (EVIDENCE/"blocks").glob(f"health-{number:03}-*"):
+                    shutil.rmtree(folder)
         result["phase"] = "finished" if len(result["rounds"])+cell["first_round"]-1 == cell["target"] else "runner_budget"
     except ERRORS as error:
         result["error"] = {"type": type(error).__name__, "text": str(error)[:900]}
