@@ -7,7 +7,7 @@ from pathlib import Path
 from statistics import mean
 import tarfile
 
-from .combined_model import adjacency, reached
+from .combined_model import adjacency, operation_contract, reached
 from .live import OPERATIONS, save
 
 
@@ -57,8 +57,13 @@ def replay(model, receipt):
         graph, entry, required = definition["graph"], definition["entry"], definition["required"]
         initial = reached(entry, graph)
         remaining = reached(entry, graph, unavailable)
+        updated = set(operation_contract("train-ticket", op, complete_train_route=True)[3])
+        if not updated <= initial:
+            raise ValueError(f"The original healthy graph lacks the revised route for {receipt['id']}/{op}")
         result[op] = {"required_reachable": required <= remaining,
+                      "revised_required_reachable": updated <= remaining,
                       "missing_required": sorted(required - remaining),
+                      "missing_revised_required": sorted(updated - remaining),
                       "lost_observed_nodes": sorted(initial - remaining),
                       "lost_observed_nodes_outside_required": sorted((initial - remaining) - required),
                       "stopped_outside_observed_graph": sorted(unavailable - initial)}
@@ -108,20 +113,24 @@ def audit(root, input_results, output):
             values = [row["operations"][op] for row in cohort]
             false_positive = [v for v in values if v["required_reachable"] and v["observed"] == 0]
             summary["operations"][op] = {"same_masks_pbs": mean(v["required_reachable"] for v in values),
+                "revised_contract_same_masks": mean(v["revised_required_reachable"] for v in values),
                 "measured": mean(v["observed"] for v in values), "false_positive": len(false_positive),
+                "revised_false_positive": sum(v["revised_required_reachable"] and v["observed"] == 0 for v in values),
                 "most_common_observed_losses_outside_required": Counter(
                     service for row in false_positive for service in row["lost_observed_nodes_outside_required"]).most_common()}
         conditions.append(summary)
     save(output/"audit.json", {"conditions": conditions, "masks": rows})
     text = ["# Train Ticket archived-mask audit", "",
             "Each recorded physical fault set was replayed on the original PBS model for that deployment configuration.",
+            "The updated route contract is evaluated on the same graph and masks. This is a retrospective diagnosis.",
             "The independent HTTP score was checked against the original client events.", "",
-            "| Order replicas | Level | Operation | Masks | PBS on those masks | Observed | Predicted up, measured zero |",
-            "|---:|---|---|---:|---:|---:|---:|"]
+            "| Order replicas | Level | Operation | Masks | Original PBS | Revised contract | Observed | False positives, original → revised |",
+            "|---:|---|---|---:|---:|---:|---:|---:|"]
     for row in conditions:
         for op, values in row["operations"].items():
             text.append(f"| {row['replicas']} | {row['condition']} | {op} | {row['measured_masks']} | "
-                        f"{values['same_masks_pbs']:.1%} | {values['measured']:.1%} | {values['false_positive']} |")
+                        f"{values['same_masks_pbs']:.1%} | {values['revised_contract_same_masks']:.1%} | "
+                        f"{values['measured']:.1%} | {values['false_positive']} → {values['revised_false_positive']} |")
     text.extend(["", "The JSON lists every mask, timed-out requests, HTTP codes, lost graph nodes and Kubernetes readiness evidence.", ""])
     (output/"README.md").write_text("\n".join(text), encoding="utf-8")
 
