@@ -129,14 +129,15 @@ def execute(cell):
         inventory = stable_inventory(system, replicas, cell["slots"])
         save(EVIDENCE/"inventory.json", inventory)
         receipt["sample_frame"] = [list(slot) for slot in frame(inventory)]
-        receipt["healthy"] = measure_block("healthy", controlled_block(load, batch, "healthy", 3))
+        healthy_rows = physical_contract(load, "healthy", batch, 3)
+        fault_rows = physical_contract(load, "fault", batch, 4) if cell["kind"] == "live" else None
+        receipt["healthy"] = measure_block("healthy", send_block(load, "healthy", batch, healthy_rows))
         if cell["kind"] == "model":
             receipt["forecast"] = emit_forecast(load, batch, inventory, "healthy")
             receipt["status"] = "observed"
             return
 
-        rows = physical_contract(load, "fault", batch, 4)
-        # Recheck the exact slots after fixture preparation.
+        # Both cohorts are ready. Recheck the slots immediately before injection.
         inventory = stable_inventory(system, replicas, cell["slots"])
         if [list(slot) for slot in frame(inventory)] != receipt["sample_frame"]:
             raise ValueError("Eligible physical slots changed during the healthy window")
@@ -145,7 +146,7 @@ def execute(cell):
                                  "registered_at": time.time()}
         save(path, receipt)
         receipt["fault_mask"]["before"] = stop(inventory, chosen)
-        raw = send_block(load, "fault", batch, rows)
+        raw = send_block(load, "fault", batch, fault_rows)
         receipt["fault_mask"]["after"] = verify_stop(inventory, chosen, timeout=5)
         receipt["fault"] = measure_block("fault", raw)
         receipt["status"] = "observed" if receipt["fault"]["complete"] else "unresolved"
