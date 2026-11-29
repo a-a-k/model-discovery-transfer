@@ -11,8 +11,8 @@ import sys
 import time
 
 from .campaign import precondition, read, training_groups
-from .capacity import rung
-from .combined_campaign import date_for, restore_connection, schedule
+from .capacity import rung, schedule_evidence
+from .combined_campaign import date_for, physical_contract, restore_connection, schedule, send_block
 from .combined_faults import capture, named_slot, restore, stop, verify_stop
 from .combined_model import METHODS, acquire
 from .combined_score import interval, score_block, score_pair
@@ -69,12 +69,12 @@ def final_reservations(block):
     return counts
 
 
-def segment(load, batch, index, until, replicas=REPLICAS):
+def segment(load, batch, index, until):
     when = date_for(load, index)
     label = f"load-{index}"
     stock = verify_trip_fixture(load, when, batch["writes"])
     save(EVIDENCE/f"stock-{label}.json", stock)
-    record = rung(load, replicas, Fraction(**batch["rate"]), index, until, seconds=batch["seconds"], ticket_users=batch["writes"])
+    record = rung(load, REPLICAS, Fraction(**batch["rate"]), index, until, seconds=batch["seconds"], ticket_users=batch["writes"])
     folder = EVIDENCE/"blocks"/label
     metrics = score_block(folder) if (folder/"block.json").is_file() else None
     return {"target_qualification": record, "stock": stock, "score": metrics,
@@ -135,23 +135,41 @@ def capture_stable(until):
 
 def measure_withdrawal(load, batch, until, inventory, healthy, result, receipt):
     chosen = [named_slot(SYSTEM)]
-    receipt.update(status="incomplete", chosen=chosen, registered_at=time.time())
+    label = "withdrawal"
+    receipt.update(status="incomplete", chosen=chosen, stage="prepare_while_healthy", registered_at=time.time())
     path = EVIDENCE/"withdrawal-mask.json"
     save(path, receipt)
+    rows = physical_contract(load, label, batch, 5)
+    if until-time.monotonic() < batch["seconds"]+180:
+        receipt.update(status="skipped", reason="runner_time_budget")
+        save(path, receipt)
+        return
+    receipt["stage"] = "stop_replica"
     try:
         receipt["before_traffic"] = stop(inventory, chosen)
         wait(SYSTEM, REPLICAS-1, timeout=180)
-        receipt["window"] = segment(load, batch, 5, until, replicas=REPLICAS-1)
+        receipt["stage"] = "offer_customer_operations"
+        block = send_block(load, label, batch, rows)
         receipt["after_traffic"] = verify_stop(inventory, chosen, timeout=5)
-        if receipt["window"]["score"]:
+        fault_dir = EVIDENCE/"blocks"/label
+        starts = schedule_evidence(read_client_events(fault_dir/"client.jsonl"))
+        receipt["window"] = {"block": block, "schedule": starts}
+        receipt["stage"] = "sql_reconciliation"
+        load.reconcile(label)
+        receipt["window"]["reservation_timeouts_sql"] = final_reservations(fault_dir)
+        if (block["started"] == block["completed"] == block["offered"] == batch["offered"]
+                and not block["generator_dropped"] and not block["generator_exit"]
+                and starts["max_start_delay_ms"] is not None and starts["max_start_delay_ms"] <= 2000):
             healthy_dir = EVIDENCE/"blocks"/healthy["block"]
-            fault_dir = EVIDENCE/"blocks"/receipt["window"]["block"]
             pair = score_pair(healthy_dir, fault_dir)
+            receipt["window"]["score"] = pair["fault"]
             receipt["outcomes"] = pair["operations"]
             receipt["forecast_harm_per_1000"] = {
                 op: {method: result["operations"][op][method]["withdraw"].get("harm_per_1000")
                      for method in METHODS} for op in OPS}
             receipt["status"] = "observed"
+        else:
+            receipt["reason"] = "generator_did_not_deliver_the_registered_schedule"
     finally:
         save(path, receipt)
         restore(inventory, chosen)
