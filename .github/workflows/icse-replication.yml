@@ -1,0 +1,128 @@
+name: ICSE-NIER random-outage replication
+run-name: ICSE-NIER replication / ${{ inputs.system }} / ${{ inputs.draws }} draws per level
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        type: choice
+        options: [both, fineract, train-ticket]
+        default: both
+      draws:
+        type: choice
+        options: ['2', '25']
+        default: '2'
+        description: Two-draw pilot or historical 25 seeds (one system per dispatch)
+permissions: {contents: read}
+jobs:
+  register:
+    runs-on: ubuntu-24.04
+    permissions: {contents: write}
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - id: matrix
+        env:
+          SYSTEM: ${{ inputs.system }}
+          DRAWS: ${{ inputs.draws }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          python -m study.icse_replication matrix --system "$SYSTEM" --draws "$DRAWS" --output registration/conditions.json
+          tag="icse-replication-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: registration-${{ github.run_attempt }}
+          path: registration/
+          if-no-files-found: error
+  sample:
+    needs: register
+    name: ${{ matrix.id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CELL: ${{ toJSON(matrix) }}
+      TT_READY_TIMEOUT: 42m
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.register.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        if: matrix.system == 'fineract'
+        with:
+          path: .run/fineract.tar.gz
+          key: fineract-official-1.16.1-85fdb4b1
+      - name: Run one independently deployed draw or acquire the model
+        run: |
+          mkdir -p evidence
+          { uname -sr; nproc; free -m; df -h /; } > evidence/runner.txt
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          timeout 70m python -u -m study.icse_replication execute --cell "$CELL"
+      - name: Preserve the complete observation and small receipt
+        if: ${{ !cancelled() }}
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          mkdir -p evidence receipt
+          if ! jq -e '.status == "observed"' evidence/receipt.json >/dev/null 2>&1; then
+            timeout 25 bash "scripts/$SYSTEM.sh" status > evidence/status.txt 2>&1 || true
+            timeout 25 bash "scripts/$SYSTEM.sh" logs > evidence/startup-logs.txt 2>&1 || true
+          fi
+          for f in receipt.json forecast.json; do
+            if [[ -f "evidence/$f" ]]; then cp "evidence/$f" receipt/; fi
+          done
+          tar -czf evidence.tar.gz -C evidence .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: receipt-${{ github.run_attempt }}-${{ matrix.id }}
+          path: receipt/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: raw-${{ github.run_attempt }}-${{ matrix.id }}
+          path: evidence.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+  publish:
+    needs: [register, sample]
+    if: ${{ !cancelled() && needs.register.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions: {contents: write, actions: read}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: registration-${{ github.run_attempt }}
+          path: registration
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: receipt-${{ github.run_attempt }}-*
+          path: downloads
+      - name: Compare PBS and live HTTP availability
+        run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          mkdir -p inputs publication
+          for source in downloads/receipt-"$GITHUB_RUN_ATTEMPT"-*; do
+            if [[ -d "$source" ]]; then
+              name=${source##*/}
+              mv "$source" "inputs/${name#receipt-$GITHUB_RUN_ATTEMPT-}"
+            fi
+          done
+          python -m study.icse_replication report --registration registration/conditions.json --inputs inputs --output publication
+          cp registration/conditions.json publication/
+          tar -czf publication/receipts.tar.gz -C inputs .
+          cat publication/README.md >> "$GITHUB_STEP_SUMMARY"
+          (cd publication && sha256sum * > ../checksums)
+          cp checksums publication/SHA256SUMS
+          tag="icse-replication-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" --verify-tag --prerelease --title "ICSE-NIER random-outage replication $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" \
+            --notes-file publication/README.md publication/*

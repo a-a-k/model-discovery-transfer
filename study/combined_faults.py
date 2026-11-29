@@ -57,11 +57,15 @@ def invoke(command, timeout=120):
     return subprocess.check_output(command, env=env, timeout=timeout, text=True).strip()
 
 
-def compose_state():
-    raw = invoke([*COMPOSE, "ps", "--all", "--format", "json"])
+def compose_command(replicas):
+    return [*COMPOSE, "-f", "deploy/fineract/capacity.yaml"] if replicas == 3 else COMPOSE
+
+
+def compose_state(replicas=2):
+    raw = invoke([*compose_command(replicas), "ps", "--all", "--format", "json"])
     rows = json.loads(raw) if raw.startswith("[") else [json.loads(line) for line in raw.splitlines() if line]
     running = {r["Service"]: r["ID"] for r in rows if r["State"] == "running" and r["Service"] != "collector"}
-    if set(running) - {"api1", "api2", "gateway", "db"}:
+    if set(running) - {"api1", "api2", "api3", "gateway", "db"}:
         raise ValueError("Unexpected Fineract data-plane service in the experiment project")
     return running
 
@@ -90,8 +94,8 @@ def capture(system, replicas):
     require_actions()
     slots = []
     if system == "fineract":
-        running = compose_state()
-        required = {"db", "gateway", "api1"} | ({"api2"} if replicas == 2 else set())
+        running = compose_state(replicas)
+        required = {"db", "gateway"} | {f"api{i}" for i in range(1, replicas+1)}
         if set(running) != required:
             raise ValueError(f"Unexpected running Compose inventory: {sorted(running)}")
         for slot, identity in sorted(running.items()):
@@ -129,7 +133,7 @@ def verify_stop(inventory, chosen, timeout=120):
     until = time.monotonic() + timeout
     while True:
         if inventory["system"] == "fineract":
-            alive = set(compose_state().values())
+            alive = set(compose_state(inventory["replicas"]).values())
             unready = []
         else:
             _, pods = kube_state()
@@ -152,7 +156,7 @@ def stop(inventory, chosen):
     if not selected or not selected <= {s["id"] for s in slots}:
         raise ValueError("Outage target is outside this captured deployment")
     if inventory["system"] == "fineract":
-        invoke([*COMPOSE, "stop", "-t", "0", *sorted(selected)])
+        invoke([*compose_command(inventory["replicas"]), "stop", "-t", "0", *sorted(selected)])
     else:
         targets = Counter(s["service"] for s in slots if s["id"] in selected)
         counts = Counter(s["service"] for s in slots)
@@ -174,7 +178,7 @@ def restore(inventory, chosen):
     if not selected <= {s["id"] for s in inventory["slots"]}:
         raise ValueError("Restore target is outside this experiment")
     if inventory["system"] == "fineract":
-        invoke([*COMPOSE, "start", *sorted(selected)])
+        invoke([*compose_command(inventory["replicas"]), "start", *sorted(selected)])
     else:
         counts = Counter(s["service"] for s in inventory["slots"])
         targets = sorted({s["service"] for s in inventory["slots"] if s["id"] in selected})

@@ -24,20 +24,18 @@ METHODS = ("pbs", "historical", "graph_exact", "zero", "route_replay")
 TOOL_ERRORS = (OSError, ValueError, RuntimeError, KeyError, ImportError, subprocess.SubprocessError)
 
 
-def slot_design(system, replicas, inventory, withdrawal_slot):
-    if system not in TARGETS or replicas not in (1, 2) or (inventory["system"], inventory["replicas"]) != (system, replicas):
+def slot_design(system, replicas, inventory, withdrawal_slot, *, random_only=False):
+    if system not in TARGETS or replicas not in (1, 2, 3) or (inventory["system"], inventory["replicas"]) != (system, replicas):
         raise ValueError("Prediction inventory disagrees with the registered system or replica count")
     slots = {item["id"]: item["service"] for item in inventory["slots"]}
     target, default = TARGETS[system]
     if len(slots) != len(inventory["slots"]) or not all(slots) or not all(slots.values()) or Counter(slots.values())[target] != replicas:
         raise ValueError("Missing, duplicate or inconsistent physical slots")
     if system == "fineract":
-        expected = {"api1": "fineract", "gateway": "gateway", "db": "db"}
-        if replicas == 2:
-            expected["api2"] = "fineract"
+        expected = {"gateway": "gateway", "db": "db"} | {f"api{i}": "fineract" for i in range(1, replicas+1)}
         if slots != expected:
             raise ValueError("Fineract physical slot inventory disagrees with the registered deployment")
-    if replicas == 2:
+    if replicas == 2 and not random_only:
         withdrawal_slot = withdrawal_slot or default
         if slots.get(withdrawal_slot) != target:
             raise ValueError("Named withdrawal slot is absent from the registered target tier")
@@ -230,7 +228,7 @@ def preflight(folder, system, op, contract, docs, counts):
            "--out-dir", folder/"preflight", log=folder/"toolchain.log")
 
 
-def forecast(folder, counts, timestamp, op, contract, signature, conditions, name, seed):
+def forecast(folder, counts, timestamp, op, contract, signature, conditions, name, seed, *, trials=TRIALS):
     entry, _, _, targets = contract
     run_folder = folder/name
     run_folder.mkdir()
@@ -256,7 +254,7 @@ def forecast(folder, counts, timestamp, op, contract, signature, conditions, nam
         else:
             profiles.append({"name": label, "sampling_mode": "independent_replica", "trials": 1,
                              "reliability": {"services": dict.fromkeys(counts, 1.0), "edge_live_probability": 1}})
-    save(run_folder/"analysis.json", {"schema_version": "1.3", "seed": seed, "trials": TRIALS,
+    save(run_folder/"analysis.json", {"schema_version": "1.3", "seed": seed, "trials": trials,
          "predicate_contract": str((run_folder/"predicate.json").resolve()), "profiles": profiles,
          "gate": {"mode": "report", "global_threshold": 0}})
     binary("sheaft", "run", "--model", run_folder/"model.json", "--analysis", run_folder/"analysis.json",
@@ -275,7 +273,8 @@ def forecast(folder, counts, timestamp, op, contract, signature, conditions, nam
     return fitted, results
 
 
-def fit_operation(folder, system, op, groups, slots, conditions, seed, docs, supplemental, *, mysql_service=None):
+def fit_operation(folder, system, op, groups, slots, conditions, seed, docs, supplemental, *,
+                  mysql_service=None, pbs_only=False):
     counts = dict(Counter(slots.values()))
     contract = operation_contract(system, op)
     entry, method, path, mandatory = contract
@@ -294,7 +293,7 @@ def fit_operation(folder, system, op, groups, slots, conditions, seed, docs, sup
         graphs = [graph for graph in trace_graphs if required <= reached(entry, graph)]
 
     records = {}
-    if graphs:
+    if graphs and not pbs_only:
         unique = {}
         for graph in graphs:
             key = tuple((source, tuple(sorted(targets))) for source, targets in sorted(graph.items()))
@@ -352,16 +351,16 @@ def fit_operation(folder, system, op, groups, slots, conditions, seed, docs, sup
             stats.update(status="coverage_gap", reason="required_path_missing", seconds=time.monotonic()-stage_start)
             return records, stats
 
-        controls_start = time.monotonic()
-        # The archived ICSE estimator checks directed reachability to every predeclared
-        # target. The exact predicate evaluates the same graph and therefore shares work.
-        controls = control_values({"graph_exact": lambda dead: required <= reached(entry, graph, dead)}, slots, conditions, seed)
-        records.update(controls)
-        records["historical"] = {name: {**record, "same_estimand_as": "graph_exact"}
-                                 for name, record in controls["graph_exact"].items()}
-        stats["controls"] = {"graph_exact_seconds": time.monotonic()-controls_start,
-            "historical_implementation": "a-a-k/socialnet-resilience@a4621f55937571173bb5bea098a527cf836913f1/resilience.py",
-            "fixed_required_targets": list(mandatory), "reachable_leaves": sorted(s for s in reachable if not graph.get(s))}
+        if not pbs_only:
+            controls_start = time.monotonic()
+            # Both the archived rule and exact evaluation check all predeclared targets.
+            controls = control_values({"graph_exact": lambda dead: required <= reached(entry, graph, dead)}, slots, conditions, seed)
+            records.update(controls)
+            records["historical"] = {name: {**record, "same_estimand_as": "graph_exact"}
+                                     for name, record in controls["graph_exact"].items()}
+            stats["controls"] = {"graph_exact_seconds": time.monotonic()-controls_start,
+                "historical_implementation": "a-a-k/socialnet-resilience@a4621f55937571173bb5bea098a527cf836913f1/resilience.py",
+                "fixed_required_targets": list(mandatory), "reachable_leaves": sorted(s for s in reachable if not graph.get(s))}
 
         stage = "procrustes_preflight"
         preflight_started = time.monotonic()
@@ -379,8 +378,9 @@ def fit_operation(folder, system, op, groups, slots, conditions, seed, docs, sup
                                  for service, count in sorted(counts.items())],
                     "edges": scoped, "endpoints": endpoints}
         save(folder/"topology.json", topology)
+        options = {"trials": 900_000} if pbs_only else {}
         fitted, values = forecast(folder, counts, timestamp, op, contract, signature,
-            {label: detail for label, detail in conditions.items() if label != "withdraw"}, "random", seed)
+            {label: detail for label, detail in conditions.items() if label != "withdraw"}, "random", seed, **options)
         stats["fixed_slot_forecast_seconds"] = time.monotonic()-fixed_started
         fitted_graph = adjacency(fitted["edges"])
         if fitted_graph != graph:
@@ -403,10 +403,11 @@ def fit_operation(folder, system, op, groups, slots, conditions, seed, docs, sup
     return records, stats
 
 
-def acquire(system, seed, replicas, inventory, windows, supplemental, *, withdrawal_slot=None, batch=None):
+def acquire(system, seed, replicas, inventory, windows, supplemental, *, withdrawal_slot=None, batch=None,
+            pbs_only=False):
     """Accept normalized native groups and lazily acquire separate normalized OBI groups for gaps."""
     require_actions()
-    slots, conditions = slot_design(system, replicas, inventory, withdrawal_slot)
+    slots, conditions = slot_design(system, replicas, inventory, withdrawal_slot, random_only=pbs_only)
     native = list(windows)
     if any(group["source"] != "native" for group in native):
         raise ValueError("Native and supplemental observation groups must be supplied separately")
@@ -425,6 +426,8 @@ def acquire(system, seed, replicas, inventory, windows, supplemental, *, withdra
         output = folder/source/op
         output.mkdir(parents=True)
         options = {"mysql_service": inventory.get("mysql_service")} if system == "train-ticket" else {}
+        if pbs_only:
+            options["pbs_only"] = True
         result, diagnostics = fit_operation(output, system, op, groups, slots, conditions, seed, docs,
                                             source == "supplement", **options)
         save(output/"diagnostics.json", diagnostics)
@@ -454,7 +457,7 @@ def acquire(system, seed, replicas, inventory, windows, supplemental, *, withdra
     for op, (records, diagnostic) in chosen.items():
         native_records = results[op][0]
         operations[op] = {}
-        for method in METHODS:
+        for method in ("pbs",) if pbs_only else METHODS:
             values = zero if method == "zero" else records.get(method, native_records.get(method, {}))
             reason = "no_complete_witnessed_call_path" if method == "route_replay" else diagnostic["reason"]
             operations[op][method] = conditions_with_harm(values, conditions, reason)
