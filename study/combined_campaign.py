@@ -54,11 +54,14 @@ def physical_contract(load, label, batch, index):
     return load.prepare(label, batch["offered"], travel_date=when)
 
 
-def send_block(load, label, batch, rows):
+def send_block(load, label, batch, rows, *, endpoint=None):
     rate = batch["offered"] / batch["seconds"]
     vus = max(12, math.ceil(2.5 * rate))
+    instrumentation = {"record_starts": True, "preallocated": vus, "max_vus": vus}
+    if endpoint is not None:
+        instrumentation["base"] = endpoint
     return load.run(label, batch["seconds"], rate, batch["deadline_seconds"], rows,
-                    defer=True, instrumentation={"record_starts": True, "preallocated": vus, "max_vus": vus})
+                    defer=True, instrumentation=instrumentation)
 
 
 def forecast(load, batch, inventory):

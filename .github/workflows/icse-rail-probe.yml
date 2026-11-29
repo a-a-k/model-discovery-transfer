@@ -1,0 +1,49 @@
+name: Train Ticket dependency and ingress checks
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [route-only, config-only, archived-r3-k6-s15, sham-r3]
+        direct_first: ['yes', 'no']
+    env:
+      CASE: ${{ matrix.case }}
+      DIRECT_FIRST: ${{ matrix.direct_first }}
+      TT_READY_TIMEOUT: 42m
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          args=(--case "$CASE")
+          if [[ "$DIRECT_FIRST" == yes ]]; then args+=(--direct-first); fi
+          timeout 345m python -u -m study.icse_rail_probe "${args[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: probe-${{ matrix.case }}-${{ matrix.direct_first }}
+          path: evidence/probe.json
+          if-no-files-found: error
+  publish:
+    needs: probe
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions: {contents: write}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {pattern: 'probe-*', path: inputs}
+      - run: |
+          python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
+          python -m study.icse_rail_probe --report inputs --output publication
+          cat publication/README.md >> "$GITHUB_STEP_SUMMARY"
+          gh release create "icse-rail-probe-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --target "$GITHUB_SHA" --prerelease --title "Train Ticket dependency and ingress checks" \
+            --notes-file publication/README.md publication/*

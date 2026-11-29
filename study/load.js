@@ -52,6 +52,7 @@ export default function () {
     if (row.op==='deposit' && valid) receipt=String(body.resourceId);
   } catch (_) { valid=false; }
   console.log(JSON.stringify({id:row.id,index:i,op:row.op,trace:row.trace,started_ms:start,
-    ...(settings.record_starts ? {event:'finish',finished_ms:start+elapsed,timed_out:response.error_code===1050} : {}),
+    ...(settings.record_starts ? {event:'finish',finished_ms:start+elapsed,timed_out:response.error_code===1050,
+      error_code:response.error_code || 0} : {}),
     elapsed_ms:elapsed,status:response.status,ack:valid && elapsed<=settings.deadline*1000,receipt:receipt,reason:reason}));
 }
