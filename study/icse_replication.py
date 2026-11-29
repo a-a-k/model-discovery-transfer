@@ -82,12 +82,20 @@ def emit_forecast(load, batch, inventory, healthy):
     def supplement():
         subprocess.run(["bash", "scripts/obi.sh", load.system], check=True, timeout=180)
         labels = ["discovery-obi"]
+        short = "discovery-obi-short"
         if load.system == "train-ticket":
             # A short trace also supplies successful operations when the full-rate window is slow.
-            when = date_for(load, 5)
-            rows = load.prepare("discovery-obi-short", 5, travel_date=when)
-            load.run("discovery-obi-short", 20, .25, 60, rows, defer=True)
-            labels.append("discovery-obi-short")
+            rows = load.prepare(short, 5, travel_date=date_for(load, 5))
+        else:
+            # Exercise first reads as well as repeated reads of a single account.
+            rows = load.prepare(short, 5)
+            for i, row in enumerate(rows):
+                if row["op"] == "read-account":
+                    account = load.fixtures.account(f"{short}/account/{i}")
+                    row.update(account=account, expected_balance=0,
+                               path=f"{row['path'].rsplit('/', 1)[0]}/{account}")
+        load.run(short, 20, .25, 60, rows, defer=True)
+        labels.append(short)
         controlled_block(load, batch, labels[0], 6)
         time.sleep(7)
         return training_groups(load.system, labels, "obi")
