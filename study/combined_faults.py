@@ -70,7 +70,7 @@ def compose_state(replicas=2):
     return running
 
 
-def kube_state():
+def kube_state(*, diagnostics=False):
     """Keep every application, broker, registry and database in the eligible frame."""
     deployments = json.loads(invoke([*KUBE, "get", "deployment", "-o", "json"]))["items"]
     counts = {d["metadata"]["name"]: d["spec"]["replicas"] for d in deployments
@@ -85,8 +85,17 @@ def kube_state():
             raise ValueError(f"Pod {meta['name']} has no matching registered deployment")
         ready = any(c["type"] == "Ready" and c["status"] == "True"
                     for c in pod["status"].get("conditions", []))
-        pods[service].append({"pod": meta["name"], "uid": meta["uid"],
-                              "terminating": bool(meta.get("deletionTimestamp")), "ready": ready})
+        entry = {"pod": meta["name"], "uid": meta["uid"],
+                 "terminating": bool(meta.get("deletionTimestamp")), "ready": ready}
+        if diagnostics and not ready:
+            status = pod["status"]
+            entry["phase"] = status["phase"]
+            entry["reason"] = status.get("reason")
+            entry["containers"] = [{"name": c["name"], "restarts": c.get("restartCount", 0),
+                                    "waiting": c.get("state", {}).get("waiting", {}).get("reason"),
+                                    "last_exit": c.get("lastState", {}).get("terminated", {}).get("reason")}
+                                   for c in status.get("initContainerStatuses", []) + status.get("containerStatuses", [])]
+        pods[service].append(entry)
     return counts, pods
 
 
@@ -184,6 +193,7 @@ def restore(inventory, chosen, *, rollout_timeout=300):
         targets = sorted({s["service"] for s in inventory["slots"] if s["id"] in selected})
         for name in targets:
             invoke([*KUBE, "scale", "deployment/" + name, f"--replicas={counts[name]}"])
-        for name in targets:
-            invoke([*KUBE, "rollout", "status", "deployment/" + name, f"--timeout={rollout_timeout}s"],
-                   timeout=rollout_timeout+20)
+        if rollout_timeout is not None:
+            for name in targets:
+                invoke([*KUBE, "rollout", "status", "deployment/" + name, f"--timeout={rollout_timeout}s"],
+                       timeout=rollout_timeout+20)

@@ -22,15 +22,18 @@ class Registry:
                 "jsonpath={.spec.clusterIP}"],text=True,env=env,timeout=10).strip()
             self.url=f"http://{ip}:8848/nacos/v1/ns/instance/list"
 
+    def fineract_slots(self):
+        response=self.session.get(self.url,timeout=3)
+        response.raise_for_status()
+        records=csv.DictReader(io.StringIO(response.text.lstrip("# ")))
+        slots={r["svname"]:r["status"] for r in records if r["pxname"]=="applications" and r["svname"] in ("first","second","third")}
+        if not {"first","second"} <= slots.keys():
+            raise ValueError("HAProxy statistics are missing configured API slots")
+        return slots
+
     def count(self):
         if self.system=="fineract":
-            response=self.session.get(self.url,timeout=3)
-            response.raise_for_status()
-            records=csv.DictReader(io.StringIO(response.text.lstrip("# ")))
-            slots={r["svname"]:r["status"] for r in records if r["pxname"]=="applications" and r["svname"] in ("first","second","third")}
-            if not {"first","second"} <= slots.keys():
-                raise ValueError("HAProxy statistics are missing configured API slots")
-            return sum(s.split()[0]=="UP" for s in slots.values())
+            return sum(s.split()[0]=="UP" for s in self.fineract_slots().values())
         response=self.session.get(self.url,params={"serviceName":"ts-order-service","healthyOnly":"true"},timeout=5)
         response.raise_for_status()
         hosts=response.json()["hosts"]

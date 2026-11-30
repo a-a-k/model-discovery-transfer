@@ -21,6 +21,10 @@ on:
       previous:
         type: string
         description: Release tag of the previous checkpoint
+      recovery:
+        type: boolean
+        default: false
+        description: Resume a published checkpoint with the pinned recovery revision
 permissions: {contents: read}
 concurrency:
   group: icse-rounds-${{ inputs.campaign || github.run_id }}
@@ -30,6 +34,7 @@ env:
   MODE: ${{ inputs.mode }}
   FORECAST_RUN: ${{ inputs.forecast_run }}
   CAMPAIGN: ${{ inputs.campaign || github.run_id }}
+  RECOVERY: ${{ inputs.recovery }}
 jobs:
   register:
     runs-on: ubuntu-24.04
@@ -50,6 +55,12 @@ jobs:
           python -m pip install --quiet pyyaml==6.0.2 requests==2.32.3
           tag="icse-rounds-source-$CAMPAIGN"
           endpoint="repos/$GITHUB_REPOSITORY/git"
+          recovery_args=()
+          if [[ $RECOVERY == true ]]; then
+            [[ -n $PREVIOUS ]]
+            recovery_args=(--recover-from "$(gh api "$endpoint/ref/tags/$tag" --jq .object.sha)")
+            tag="$tag-recovery"
+          fi
           if [[ -n $PREVIOUS ]]; then
             [[ $PREVIOUS =~ ^icse-rounds-${CAMPAIGN}-w[0-9]+$ ]]
             gh release download "$PREVIOUS" --dir source -p state.json.gz -p SHA256SUMS
@@ -65,7 +76,7 @@ jobs:
           fi
           [[ $(gh api "$endpoint/ref/tags/$tag" --jq .object.sha) == "$GITHUB_SHA" ]]
           python -m study.icse_rounds prepare --system "$SYSTEM" --mode "$MODE" --campaign "$CAMPAIGN" \
-            --forecast-run "$FORECAST_RUN" --output registration/state.json.gz "${observed[@]}"
+            --forecast-run "$FORECAST_RUN" --output registration/state.json.gz "${observed[@]}" "${recovery_args[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: registration
@@ -137,6 +148,8 @@ jobs:
       - if: steps.report.outputs.continue == 'true'
         name: Dispatch the remaining registered rounds
         run: |
-          gh workflow run icse-rounds.yml --ref "icse-rounds-source-$CAMPAIGN" \
+          tag="icse-rounds-source-$CAMPAIGN"
+          if [[ $RECOVERY == true ]]; then tag="$tag-recovery"; fi
+          gh workflow run icse-rounds.yml --ref "$tag" \
             -f system="$SYSTEM" -f mode="$MODE" -f forecast_run="$FORECAST_RUN" \
-            -f campaign="$CAMPAIGN" -f previous="icse-rounds-$CAMPAIGN-w$WAVE"
+            -f campaign="$CAMPAIGN" -f previous="icse-rounds-$CAMPAIGN-w$WAVE" -f recovery="$RECOVERY"

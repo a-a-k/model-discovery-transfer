@@ -15,10 +15,11 @@ import time
 import yaml
 
 from .campaign import precondition
-from .combined_campaign import date_for, frame, physical_contract, restore_connection, schedule, send_block
-from .combined_faults import distinct_levels, restore, selected_ids, stop, verify_stop
+from .combined_campaign import date_for, frame, physical_contract, schedule, send_block
+from .combined_faults import distinct_levels, selected_ids, stop, verify_stop
 from .icse_replication import PROFILES, controlled_block, measure_block, stable_inventory
 from .live import EVIDENCE, OPERATIONS, Load, read_client_events, require_actions, save
+from .round_recovery import restore_round
 
 
 ERRORS = (OSError, KeyError, RuntimeError, ValueError, subprocess.SubprocessError)
@@ -87,10 +88,17 @@ def prepare(args):
     sha = os.environ["GITHUB_SHA"]
     if args.previous:
         state = read_state(args.previous)
-        if (state["system"], state["mode"], state["campaign"], state["source_sha"], state["forecast_run"]) != (
-                args.system, args.mode, args.campaign, sha, args.forecast_run):
+        if (state["system"], state["mode"], state["campaign"], state["forecast_run"]) != (
+                args.system, args.mode, args.campaign, args.forecast_run):
             raise ValueError("The checkpoint has different experiment inputs")
+        if state["source_sha"] != sha:
+            if state.get("recovery_revision") or state["source_sha"] != args.recover_from:
+                raise ValueError("The checkpoint does not match the registered source revision")
+            state["recovery_revision"] = {"previous_sha": state["source_sha"], "previous_wave": state["wave"]}
+            state["source_sha"] = sha
     else:
+        if args.recover_from:
+            raise ValueError("A recovery revision requires a previous checkpoint")
         raw = args.forecast.read_bytes()
         original = json.loads(raw)
         original["_bytes"] = raw
@@ -130,35 +138,6 @@ def availability(label, raw):
             "http_timeout_seconds": observed["client_timeout_seconds"], "started_at": raw["started_at"],
             "ended_at": raw["ended_at"], "max_start_delay_ms": score["schedule"]["max_start_delay_ms"],
             "events_sha256": hashlib.sha256((folder/"client.jsonl").read_bytes()).hexdigest()}
-
-
-def restore_round(system, replicas, inventory, chosen):
-    # Bring shared state and service discovery back before the application tier
-    # reconnects. The outgoing healthy probe verifies that readiness is real.
-    service_by_slot = {slot["id"]: slot["service"] for slot in inventory["slots"]}
-    infrastructure = [slot for slot in chosen if service_by_slot[slot] in ("db", "tsdb", "nacos", "rabbitmq")]
-    rollout_timeout = 42*60 if system == "train-ticket" else 300
-    if infrastructure:
-        restore(inventory, infrastructure, rollout_timeout=rollout_timeout)
-        if any(service_by_slot[slot] in ("db", "tsdb") for slot in infrastructure):
-            until = time.monotonic()+180
-            while True:
-                try:
-                    sql = subprocess.run(["bash", f"scripts/{system}.sh", "sql", "SELECT 1"],
-                                         capture_output=True, timeout=25)
-                except subprocess.TimeoutExpired:
-                    if time.monotonic() >= until:
-                        raise
-                else:
-                    if sql.returncode == 0:
-                        break
-                    if time.monotonic() >= until:
-                        raise RuntimeError("Database did not recover before application tiers")
-                time.sleep(3)
-    remaining = sorted(set(chosen)-set(infrastructure))
-    if remaining:
-        restore(inventory, remaining, rollout_timeout=rollout_timeout)
-    restore_connection(system, replicas)
 
 
 def verify_health(load, number, date_index, probe_account, finish_by):
@@ -241,7 +220,8 @@ def worker(cell, wave):
             result["phase"] = "restore"
             checkpoint(path, result)
             restore_start = time.monotonic()
-            restore_round(system, replicas, inventory, chosen)
+            sample["recovery"] = []
+            restore_round(system, replicas, inventory, chosen, sample["recovery"])
             stable_inventory(system, replicas, cell["slots"])
             sample["restore_seconds"] = time.monotonic()-restore_start
             cycles.append(time.monotonic()-start)
@@ -297,7 +277,10 @@ def publish(args):
     text = ["# ICSE-NIER repeated random-outage series", "",
             f"Campaign {state['campaign']}. Stage {state['mode']}. Wave {state['wave']}. New confirmed rounds {new}.",
             f"Target {state['target']} fault rounds per independent series. Source forecast run {state['forecast_run']}.",
-            f"Experiment source revision `{state['source_sha']}` is pinned by `icse-rounds-source-{state['campaign']}`.", "",
+            f"Experiment source revision `{state['source_sha']}`."]
+    if recovery := state.get("recovery_revision"):
+        text.append(f"Waves 1–{recovery['previous_wave']} used source revision `{recovery['previous_sha']}`.")
+    text += ["",
             "| Replicas | Level | Finished series | Measured rounds | PBS HTTP availability | Live mean | Between-series SD |",
             "|---:|---|---:|---:|---:|---:|---:|"]
     for (copies, condition), rows in groups.items():
@@ -333,6 +316,7 @@ def main():
     plan.add_argument("--forecast-run", required=True)
     plan.add_argument("--forecast", type=Path)
     plan.add_argument("--previous", type=Path)
+    plan.add_argument("--recover-from", help="Original pinned source SHA for a recovery-only revision")
     plan.add_argument("--output", type=Path, required=True)
     measure = commands.add_parser("worker")
     measure.add_argument("--cell", type=json.loads, required=True)
