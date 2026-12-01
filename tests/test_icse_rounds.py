@@ -53,6 +53,34 @@ class RepeatedRoundSmoke(unittest.TestCase):
             self.assertEqual(saved["recovery_revision"], {"previous_sha": "old", "previous_wave": 2})
             self.assertEqual(saved["series"], state["series"])
             self.assertEqual(icse_rounds.planned_jobs(saved)[0]["first_round"], 2)
+            saved["wave"] = 3
+            icse_rounds.write_state(args.previous, saved)
+            args.recover_from = "new"
+            with patch.dict(os.environ, GITHUB_SHA="tariff", GITHUB_OUTPUT=str(root/"outputs")):
+                icse_rounds.prepare(args)
+            resumed = icse_rounds.read_state(args.output)
+            self.assertEqual(resumed["earlier_recovery_revisions"], [saved["recovery_revision"]])
+            self.assertEqual(resumed["recovery_revision"], {"previous_sha": "new", "previous_wave": 3})
+            self.assertEqual(resumed["series"], state["series"])
+
+    def test_rail_tariff_restores_only_copies_of_the_observed_initial_row(self):
+        tariff = ("c3e2c692-804b-43a0-b5d3-a2c40b609916", "1", "8", "2", "4")
+        duplicate = ("15d21578-8bd4-4cf4-b802-548ebd4a48ff", *tariff[1:])
+        evidence = []
+        with patch.object(round_recovery, "read_rail_tariff", side_effect=([tariff, duplicate], [tariff])), \
+                patch.object(round_recovery, "invoke") as invoke:
+            round_recovery.restore_rail_tariff(tariff, evidence)
+            statement = invoke.call_args.args[0][-1]
+            self.assertIn(f"original.id = '{tariff[0]}'", statement)
+            self.assertIn(f"copy_row.id IN ('{duplicate[0]}')", statement)
+            self.assertEqual(evidence[0]["after"], [tariff])
+
+        different = (*duplicate[:-1], "9")
+        with patch.object(round_recovery, "read_rail_tariff", return_value=[tariff, different]), \
+                patch.object(round_recovery, "invoke") as invoke:
+            with self.assertRaisesRegex(ValueError, "differs from"):
+                round_recovery.restore_rail_tariff(tariff, [])
+            invoke.assert_not_called()
 
     def test_bank_restarts_only_the_missing_backend_after_a_timeout(self):
         with patch.object(round_recovery, "wait", side_effect=RuntimeError), \

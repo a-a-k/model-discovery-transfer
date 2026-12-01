@@ -25,6 +25,10 @@ on:
         type: boolean
         default: false
         description: Resume a published checkpoint with the pinned recovery revision
+      tariff_recovery:
+        type: boolean
+        default: false
+        description: Resume the Train Ticket campaign with the pinned tariff restoration revision
 permissions: {contents: read}
 concurrency:
   group: icse-rounds-${{ inputs.campaign || github.run_id }}
@@ -35,6 +39,7 @@ env:
   FORECAST_RUN: ${{ inputs.forecast_run }}
   CAMPAIGN: ${{ inputs.campaign || github.run_id }}
   RECOVERY: ${{ inputs.recovery }}
+  TARIFF_RECOVERY: ${{ inputs.tariff_recovery }}
 jobs:
   register:
     runs-on: ubuntu-24.04
@@ -58,8 +63,16 @@ jobs:
           recovery_args=()
           if [[ $RECOVERY == true ]]; then
             [[ -n $PREVIOUS ]]
-            recovery_args=(--recover-from "$(gh api "$endpoint/ref/tags/$tag" --jq .object.sha)")
+            previous_tag="$tag"
             tag="$tag-recovery"
+            if [[ $TARIFF_RECOVERY == true ]]; then
+              [[ $SYSTEM == train-ticket ]]
+              previous_tag="$tag"
+              tag="$tag-tariff"
+            fi
+            recovery_args=(--recover-from "$(gh api "$endpoint/ref/tags/$previous_tag" --jq .object.sha)")
+          elif [[ $TARIFF_RECOVERY == true ]]; then
+            exit 1
           fi
           if [[ -n $PREVIOUS ]]; then
             [[ $PREVIOUS =~ ^icse-rounds-${CAMPAIGN}-w[0-9]+$ ]]
@@ -150,6 +163,8 @@ jobs:
         run: |
           tag="icse-rounds-source-$CAMPAIGN"
           if [[ $RECOVERY == true ]]; then tag="$tag-recovery"; fi
+          if [[ $TARIFF_RECOVERY == true ]]; then tag="$tag-tariff"; fi
           gh workflow run icse-rounds.yml --ref "$tag" \
             -f system="$SYSTEM" -f mode="$MODE" -f forecast_run="$FORECAST_RUN" \
-            -f campaign="$CAMPAIGN" -f previous="icse-rounds-$CAMPAIGN-w$WAVE" -f recovery="$RECOVERY"
+            -f campaign="$CAMPAIGN" -f previous="icse-rounds-$CAMPAIGN-w$WAVE" \
+            -f recovery="$RECOVERY" -f tariff_recovery="$TARIFF_RECOVERY"

@@ -19,7 +19,7 @@ from .combined_campaign import date_for, frame, physical_contract, schedule, sen
 from .combined_faults import distinct_levels, selected_ids, stop, verify_stop
 from .icse_replication import PROFILES, controlled_block, measure_block, stable_inventory
 from .live import EVIDENCE, OPERATIONS, Load, read_client_events, require_actions, save
-from .round_recovery import restore_round
+from .round_recovery import rail_tariff_baseline, restore_round
 
 
 ERRORS = (OSError, KeyError, RuntimeError, ValueError, subprocess.SubprocessError)
@@ -92,8 +92,10 @@ def prepare(args):
                 args.system, args.mode, args.campaign, args.forecast_run):
             raise ValueError("The checkpoint has different experiment inputs")
         if state["source_sha"] != sha:
-            if state.get("recovery_revision") or state["source_sha"] != args.recover_from:
+            if state["source_sha"] != args.recover_from:
                 raise ValueError("The checkpoint does not match the registered source revision")
+            if previous_revision := state.get("recovery_revision"):
+                state.setdefault("earlier_recovery_revisions", []).append(previous_revision)
             state["recovery_revision"] = {"previous_sha": state["source_sha"], "previous_wave": state["wave"]}
             state["source_sha"] = sha
     else:
@@ -189,6 +191,9 @@ def worker(cell, wave):
         bank_accounts = [row["account"] for row in rows if row["op"] == "deposit"] if system == "fineract" else None
         probe_account = load.fixtures.account("recovery-probe") if bank_accounts is not None else None
         result["baseline"] = availability("healthy", send_block(load, "healthy", batch, rows))
+        rail_tariff = rail_tariff_baseline() if system == "train-ticket" else None
+        if rail_tariff is not None:
+            result["rail_tariff_baseline"] = rail_tariff
         checkpoint(path, result)
         cycles = []
         for number in range(cell["first_round"], cell["target"]+1):
@@ -221,7 +226,7 @@ def worker(cell, wave):
             checkpoint(path, result)
             restore_start = time.monotonic()
             sample["recovery"] = []
-            restore_round(system, replicas, inventory, chosen, sample["recovery"])
+            restore_round(system, replicas, inventory, chosen, sample["recovery"], rail_tariff=rail_tariff)
             stable_inventory(system, replicas, cell["slots"])
             sample["restore_seconds"] = time.monotonic()-restore_start
             cycles.append(time.monotonic()-start)
@@ -279,7 +284,12 @@ def publish(args):
             f"Target {state['target']} fault rounds per independent series. Source forecast run {state['forecast_run']}.",
             f"Experiment source revision `{state['source_sha']}`."]
     if recovery := state.get("recovery_revision"):
-        text.append(f"Waves 1–{recovery['previous_wave']} used source revision `{recovery['previous_sha']}`.")
+        first = 1
+        for revision in [*state.get("earlier_recovery_revisions", []), recovery]:
+            last = revision["previous_wave"]
+            scope = f"Wave {first}" if first == last else f"Waves {first}–{last}"
+            text.append(f"{scope} used source revision `{revision['previous_sha']}`.")
+            first = last + 1
     text += ["",
             "| Replicas | Level | Finished series | Measured rounds | PBS HTTP availability | Live mean | Between-series SD |",
             "|---:|---|---:|---:|---:|---:|---:|"]

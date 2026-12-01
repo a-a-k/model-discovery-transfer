@@ -1,9 +1,11 @@
 """Restore the healthy deployment between measured outage windows."""
 
 from collections import Counter
+import re
 import socket
 import subprocess
 import time
+from uuid import UUID
 
 from .combined_campaign import restore_connection
 from .combined_faults import KUBE, compose_command, invoke, kube_state, restore
@@ -12,6 +14,44 @@ from .readiness import Registry, wait
 
 INFRASTRUCTURE = {"db", "tsdb", "nacos", "rabbitmq"}
 BANK_BACKENDS = ("first", "second", "third")
+TARIFF_SERVICE = "ts-consign-price-service"
+TARIFF_COLUMNS = ("initial_weight", "initial_price", "within_price", "beyond_price")
+
+
+def read_rail_tariff():
+    columns = ", ".join(("id", *TARIFF_COLUMNS))
+    raw = invoke(["bash", "scripts/train-ticket.sh", "sql",
+                  f"SELECT {columns} FROM consign_price WHERE idx = 0 ORDER BY id"], timeout=25)
+    return [tuple(line.split("\t")) for line in raw.splitlines()]
+
+
+def rail_tariff_baseline():
+    rows = read_rail_tariff()
+    if len(rows) != 1:
+        raise ValueError(f"Expected one initial Train Ticket tariff, found {len(rows)}")
+    return rows[0]
+
+
+def restore_rail_tariff(baseline, evidence):
+    rows = read_rail_tariff()
+    if rows == [baseline]:
+        return
+    event = {"tariff_idx": 0, "expected": baseline, "observed": rows}
+    evidence.append(event)
+    if baseline not in rows or any(row[1:] != baseline[1:] for row in rows):
+        raise ValueError("Train Ticket tariff differs from its witnessed initial value")
+    retained = str(UUID(baseline[0]))
+    extras = ", ".join(f"'{UUID(row[0])}'" for row in rows if row != baseline)
+    match = " AND ".join(f"copy_row.{column} <=> original.{column}" for column in TARIFF_COLUMNS)
+    # Both the selected copies and the retained row must still match when this
+    # statement runs. Save the witnessed rows and verify the result afterwards.
+    invoke(["bash", "scripts/train-ticket.sh", "sql",
+            "DELETE copy_row FROM consign_price AS copy_row JOIN consign_price AS original "
+            f"ON original.id = '{retained}' AND original.idx = 0 AND {match} "
+            f"WHERE copy_row.idx = 0 AND copy_row.id IN ({extras})"], timeout=25)
+    event["after"] = read_rail_tariff()
+    if event["after"] != [baseline]:
+        raise RuntimeError("Train Ticket tariff recovery failed to restore the single initial row")
 
 
 def await_infrastructure(system, services):
@@ -78,11 +118,21 @@ def recover_rail_pods(expected, starting, evidence):
             invoke([*KUBE, "delete", "pod", *unready, "--wait=false", "--ignore-not-found"])
         pending = rail_pending(expected, timeout)
         if pending:
-            evidence.append({"after_retry": pending})
+            event = {"after_retry": pending}
+            evidence.append(event)
+            if TARIFF_SERVICE in pending:
+                pod = next((p for p in pending[TARIFF_SERVICE]["pods"] if not p["terminating"]), None)
+                if pod:
+                    try:
+                        logs = invoke([*KUBE, "logs", pod["pod"], "--previous", "--tail=180"], timeout=15)
+                        event["tariff_startup_causes"] = sorted(set(re.findall(
+                            r"Caused by: ([\w.$]+(?:Exception|Error))\b", logs)))
+                    except (OSError, subprocess.SubprocessError) as error:
+                        event["tariff_startup_log_error"] = type(error).__name__
             raise RuntimeError(f"Train Ticket pods did not recover: {', '.join(sorted(pending))}")
 
 
-def restore_round(system, replicas, inventory, chosen, evidence):
+def restore_round(system, replicas, inventory, chosen, evidence, *, rail_tariff=None):
     service_by_slot = {slot["id"]: slot["service"] for slot in inventory["slots"]}
     infrastructure = [slot for slot in chosen if service_by_slot[slot] in INFRASTRUCTURE]
     services = {service_by_slot[slot] for slot in infrastructure}
@@ -92,6 +142,8 @@ def restore_round(system, replicas, inventory, chosen, evidence):
         if system == "train-ticket":
             recover_rail_pods({name: expected[name] for name in services}, len(infrastructure), evidence)
         await_infrastructure(system, services)
+    if rail_tariff is not None:
+        restore_rail_tariff(rail_tariff, evidence)
 
     remaining = sorted(set(chosen) - set(infrastructure))
     if remaining:
@@ -100,4 +152,6 @@ def restore_round(system, replicas, inventory, chosen, evidence):
         recover_bank_apis(replicas, evidence)
     else:
         recover_rail_pods(expected, len(remaining), evidence)
+        if rail_tariff is not None:
+            restore_rail_tariff(rail_tariff, evidence)
     restore_connection(system, replicas)
