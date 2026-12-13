@@ -1,0 +1,45 @@
+name: Five systems - healthy replica observations
+on:
+  push:
+    branches: [study/five-system-failover]
+    paths: ['.github/workflows/five-healthy.yml', 'scripts/five-legacy.sh', 'study/five_capture.py']
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [deathstar, otel, petclinic, fineract, train-ticket]
+    env:
+      SYSTEM: ${{ matrix.system }}
+      TT_READY_TIMEOUT: 42m
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.13'}
+      - run: python -m pip install -q pyyaml==6.0.2 requests==2.32.3
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        if: matrix.system == 'fineract'
+        with:
+          path: .run/fineract.tar.gz
+          key: fineract-official-1.16.1-85fdb4b1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.system != 'fineract' && matrix.system != 'train-ticket'
+        with:
+          repository: a-a-k/telemetry-availability-identification
+          ref: e6b823017db06ff54b3c44d76e04dbd4454c5a82
+          path: .run/reference
+          persist-credentials: false
+      - if: matrix.system != 'fineract' && matrix.system != 'train-ticket'
+        run: bash scripts/five-legacy.sh "$SYSTEM"
+      - run: python -u -m study.five_capture "$SYSTEM"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: healthy-${{ matrix.system }}
+          path: evidence/five/
+          if-no-files-found: error
