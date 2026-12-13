@@ -1,5 +1,8 @@
 """Tiny local smoke fixtures only."""
 from unittest import TestCase
+from unittest.mock import Mock, patch
+from study.five_capture import modern
+from study.five_validate import control_quality
 
 from study.five_bank_check import boundary, describe, routes
 from study.five_rail_check import refresh, stats
@@ -37,3 +40,31 @@ class MechanismChecks(TestCase):
         self.assertEqual(refresh(rows)["intervals_ms"],[2000])
         self.assertIsNone(refresh([])["median_ms"])
         self.assertIsNone(stats([])["p95_ms"])
+
+
+class Separation(TestCase):
+    def test_preserve_weak_and_unknown_controls(self):
+        rows=[dict(op="search",audit=True)]*98+[dict(op="search",audit=False)]*2
+        rows.append(dict(op="reserve",audit=None))
+        stats=control_quality("train-ticket",rows)
+        self.assertFalse(stats["search"]["meets_objective"])
+        self.assertEqual(stats["search"]["n"],100)
+        self.assertIsNone(stats["reserve"]["meets_objective"])
+
+    def test_validation_does_not_start_obi(self):
+        with patch("study.five_capture.Load"), patch("study.five_capture.precondition"), \
+                patch("study.five_capture.time.sleep"), patch("study.icse_replication.controlled_block"), \
+                patch("study.five_capture.subprocess.run") as run:
+            subject=Mock()
+            modern("train-ticket",subject)
+            subject.modern.assert_called_once()
+            run.assert_called_once_with(["bash","scripts/train-ticket.sh","up","full","3"],check=True)
+
+    def test_discovery_still_starts_obi(self):
+        with patch("study.five_capture.Load"), patch("study.five_capture.precondition"), \
+                patch("study.five_capture.time.sleep"), patch("study.icse_replication.controlled_block"), \
+                patch("study.five_capture.subprocess.run") as run, \
+                patch("study.five_capture.physical_contract",side_effect=StopIteration):
+            with self.assertRaises(StopIteration):
+                modern("train-ticket")
+            run.assert_called_with(["bash","scripts/obi.sh","train-ticket"],check=True)

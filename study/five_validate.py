@@ -27,6 +27,19 @@ def count(rows,op,window):
                 audit_failed=sum(r["audit"] is False for r in chosen))
 
 
+def control_quality(system,rows):
+    # Flag weak controls against the existing two-second, 99% objective.
+    # Preserve all rows and all scores, including unknown SQL outcomes.
+    result={}
+    for op in OPS[system]:
+        group=[r for r in rows if r["op"]==op and not r.get("outside")]
+        unknown=sum(r["audit"] is None for r in group)
+        passed=sum(r["audit"] is True for r in group)
+        result[op]=dict(n=len(group),correct=passed,unknown=unknown,
+                        meets_objective=None if not group or unknown else 100*passed>=99*len(group))
+    return result
+
+
 def score(prediction,period,windows):
     result=[]
     for op,forecast in prediction["operations"].items():
@@ -227,7 +240,10 @@ def main(implementation=Validation):
     cells=score(forecast,validation.period,validation.windows)
     if len(cells)!=2*len(OPS[system]):
         raise ValueError("Profile coverage mismatch")
+    quality=control_quality(system,validation.windows["control"]["rows"])
+    print("control quality",quality,flush=True)
     report=dict(system=system,profile=profile,slot=validation.slot,seed=seed,period_ms=validation.period,
+                control_quality=quality,obi_started_in_validation=False,
                 alignment=getattr(validation,"alignment","absence"),timing=getattr(validation,"timing",{}),
                 revision=os.environ["GITHUB_SHA"],run=os.environ["GITHUB_RUN_ID"],elapsed=time.time()-start,
                 forecast_sha256=hashlib.sha256(payload).hexdigest(),windows=validation.windows,cells=cells)

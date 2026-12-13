@@ -136,7 +136,10 @@ def modern(system, validation=None):
         for i in (1,2):
             controlled_block(load,batch,f"warm-{i}",i)
         time.sleep(60)
-        subprocess.run(["bash","scripts/obi.sh",system],check=True)
+        # Only discovery consumes these spans. Withdrawal and control jobs use
+        # the sealed healthy forecast and the external client / SQL outcomes.
+        if validation is None:
+            subprocess.run(["bash","scripts/obi.sh",system],check=True)
     if validation:
         return validation.modern(load,batch)
     label="baseline"
