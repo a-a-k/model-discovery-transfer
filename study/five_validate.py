@@ -212,7 +212,7 @@ def main():
     forecast=json.loads(payload)
     if forecast["system"]!=system or set(forecast["operations"])!=set(OPS[system]):
         raise ValueError("Mismatched forecast")
-    seed=f"{os.environ['GITHUB_RUN_ID']}/{system}"
+    seed=f"{os.environ.get('DRAW_ID',os.environ['GITHUB_RUN_ID'])}/{system}"
     validation=Validation(system,profile,seed)
     root=Path.cwd()
     start=time.time()

@@ -47,5 +47,9 @@ if [[ ${PROFILE:-regular} == deadline ]]; then
   grep -q 'inter 500ms fall 1' "$out/haproxy.cfg"
   sed -i 's/inter 500ms fall 1/inter 2000ms fall 1/g' "$out/haproxy.cfg"
 fi
-docker compose -f "$out/pinned-compose.json" pull --quiet
+for wait in 5 15 45 0; do
+  if docker compose -f "$out/pinned-compose.json" pull --quiet; then break; fi
+  [[ $wait != 0 ]] || exit 1
+  sleep "$wait"
+done
 docker compose -f "$out/pinned-compose.json" up -d --no-build --wait --wait-timeout 360

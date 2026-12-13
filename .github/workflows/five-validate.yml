@@ -20,9 +20,17 @@ jobs:
           import json, os
           allowed = ['deathstar','otel','petclinic','fineract','train-ticket']
           names = os.environ['MESSAGE'].splitlines()[0].split()[2:] if os.environ['MESSAGE'] else allowed
-          assert names and set(names)<=set(allowed) and len(names)==len(set(names))
+          selected=[]
+          for name in names:
+              system,sep,setting=name.partition('/')
+              assert system in allowed
+              for profile in ([setting] if sep else ['regular','deadline']):
+                  cell=dict(system=system,profile=profile)
+                  assert profile in ('regular','deadline') and cell not in selected
+                  selected.append(cell)
+          assert selected
           with open(os.environ['GITHUB_OUTPUT'],'a') as out:
-              print('systems='+json.dumps(names),file=out)
+              print('systems='+json.dumps(selected),file=out)
           PY
   validate:
     needs: select
@@ -31,9 +39,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [regular, deadline]
-        system: ${{ fromJSON(needs.select.outputs.systems) }}
+        include: ${{ fromJSON(needs.select.outputs.systems) }}
     env:
+      DRAW_ID: "49146096253"
       PROFILE: ${{ matrix.profile }}
       SYSTEM: ${{ matrix.system }}
       TT_READY_TIMEOUT: 42m
