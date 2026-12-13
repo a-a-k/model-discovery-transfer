@@ -39,7 +39,7 @@ jobs:
           path: publication/
           if-no-files-found: warn
   report:
-    if: startsWith(github.event.head_commit.message, 'Summarize diagnostics')
+    if: startsWith(github.event.head_commit.message, 'Summarize diagnostics') || startsWith(github.event.head_commit.message, 'Audit corrected Train Ticket')
     runs-on: ubuntu-24.04
     permissions: {contents: read, actions: read}
     steps:
@@ -50,7 +50,12 @@ jobs:
       - run: |
           python -m pip install -q pyyaml==6.0.2 requests==2.32.3
           python -m unittest discover -s tests -p 'test_five*.py'
-      - run: python -u -m study.five_diagnosis_report
+      - run: |
+          if [[ "${{ startsWith(github.event.head_commit.message, 'Audit corrected Train Ticket') }}" == true ]]; then
+            python -u -m study.five_recheck
+          else
+            python -u -m study.five_diagnosis_report
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
