@@ -5,7 +5,7 @@ on:
 permissions: {contents: read}
 jobs:
   measure:
-    if: startsWith(github.event.head_commit.message, 'Diagnose train-ticket')
+    if: startsWith(github.event.head_commit.message, 'Diagnose train-ticket') || startsWith(github.event.head_commit.message, 'Diagnose fineract')
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:
