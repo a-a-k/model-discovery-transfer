@@ -2,7 +2,7 @@
 
 ## Five-system replica withdrawal
 
-[Diagnostics of the observed losses](protocol/five-diagnostic-notes.md) · [Fineract gateway timings](results/five-diagnostics/bank.csv) · [Train Ticket controls](results/five-diagnostics/rail.csv) · [Client refresh measurements](results/five-diagnostics/refresh.csv)
+[Train Ticket recheck after separating tracing](results/five-recheck/recheck.csv) · [Diagnostics of the observed losses](protocol/five-diagnostic-notes.md) · [Fineract gateway timings](results/five-diagnostics/bank.csv) · [Train Ticket controls](results/five-diagnostics/rail.csv) · [Client refresh measurements](results/five-diagnostics/refresh.csv)
 
 [Prospective design, assumptions and workload sizes](protocol/five-system-validation.md) · [Decision and cost criteria](protocol/five-system-decision.md)
 

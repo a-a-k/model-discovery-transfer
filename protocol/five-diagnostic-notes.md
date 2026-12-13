@@ -51,3 +51,20 @@ Security and Preserve recorded median gaps near 30 s on the regular runner and 2
 The discovery runner still collects eBPF traces. The control and withdrawal runners no longer launch that collector. They already receive a sealed forecast and need only the external outcomes. The runner records whether each control meets the existing [99% within two seconds objective](../study/capacity.py). All observed controls remain available, including failures and unknown SQL results. This flag is a diagnostic added after the first series.
 
 [Diagnostic report build](https://github.com/a-a-k/model-discovery-transfer/actions/runs/49155287902) · [Separate verification using the unchanged forecasts](https://github.com/a-a-k/model-discovery-transfer/actions/runs/49155455627)
+
+## Separate continuous checks with the collector off
+
+[Verified comparison](../results/five-recheck/recheck.csv) · [Score audit](https://github.com/a-a-k/model-discovery-transfer/actions/runs/49158478845) · [Measurement fix](https://github.com/a-a-k/model-discovery-transfer/commit/7ba5c7a)
+
+There is one new deployment per setting. The audit matched the archived forecast SHA-256, operation counts, assignment seed, selected logical slot and time origin. Physical instances and deployment state differ. The original checks remain in their own archive. The controls passed all 460 searches and 115 reservations on each deployment. The table covers 29 seconds from the withdrawal command. Predictions and observed percentages are incremental losses, with no change in the advance forecasts.
+
+|Setting|Operation|Observed failures|Observed|M2 one contact|M3 all contacts|
+|---|---|---:|---:|---:|---:|
+|Regular|Search|3 / 460|0.65%|17.18%|51.10%|
+|Regular|Reservation|107 / 115|93.04%|17.21%|43.60%|
+|Requested 2 s|Search|3 / 460|0.65%|1.10%|3.25%|
+|Requested 2 s|Reservation|1 / 115|0.87%|1.14%|2.74%|
+
+On the regular deployment, 106 of 107 failed reservations exceeded the deadline. The last failed reservation began 28.95 s after the command. Under the requested 2 s setting all four failed attempts started in the first two seconds. A reservation timeout does not tell us whether the order was eventually persisted. Search success uses the registered trip-presence predicate. It does not check every response field.
+
+M3 was closer than M2 only for reservations on the regular deployment. It overpredicted search loss by about 50 percentage points there. Counting all observed calls as fatal exposures and assuming a common refresh law for these clients remain unverified assumptions. The observed difference in reservation losses cannot be attributed to the timer alone from these two deployments. Further diagnosis should distinguish actual address use and mandatory calls on the search and reservation paths. A mass campaign and a practical superiority claim remain unsupported.
