@@ -17,7 +17,17 @@ git -C upstream checkout -q --detach FETCH_HEAD
 python -m pip install -q -r requirements.txt
 python -m pip install -q --no-deps -e .
 if [[ $1 == petclinic ]]; then
-  python -m telemetry_availability.petclinic_runtime_v3 build --source upstream --out bundle
+  curl -fsSL --retry 3 'https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.20.1%2B1/OpenJDK17U-jdk_x64_linux_hotspot_17.0.20.1_1.tar.gz' -o jdk.tar.gz
+  echo '3808d1d15e3ec6bd5b84057fb5d84c33d8a1536a258146bcea2e603fc726e08e  jdk.tar.gz' | sha256sum -c -
+  mkdir jdk
+  tar xzf jdk.tar.gz --strip-components 1 -C jdk
+  export JAVA_HOME="$PWD/jdk"
+  export PATH="$JAVA_HOME/bin:$PATH"
+  mvn -version
+  python -m telemetry_availability.petclinic_runtime_v3 build --source upstream --out bundle || {
+    tail -55 bundle/logs/maven-build.log
+    exit 1
+  }
   exit
 fi
 out=workflow-results/acquisition

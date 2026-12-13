@@ -2,17 +2,36 @@ name: Five systems - healthy replica observations
 on:
   push:
     branches: [study/five-system-failover]
-    paths: ['.github/workflows/five-healthy.yml', 'scripts/five-legacy.sh', 'study/five_capture.py']
+
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
+  select:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Collect healthy ')
+    runs-on: ubuntu-24.04
+    outputs:
+      systems: ${{ steps.targets.outputs.systems }}
+    steps:
+      - id: targets
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          python - <<'PY'
+          import json, os
+          allowed = ['deathstar','otel','petclinic','fineract','train-ticket']
+          names = os.environ['MESSAGE'].splitlines()[0].split()[2:] if os.environ['MESSAGE'] else allowed
+          assert names and set(names)<=set(allowed) and len(names)==len(set(names))
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              print('systems='+json.dumps(names),file=out)
+          PY
   capture:
+    needs: select
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
-        system: [deathstar, otel, petclinic, fineract, train-ticket]
+        system: ${{ fromJSON(needs.select.outputs.systems) }}
     env:
       SYSTEM: ${{ matrix.system }}
       TT_READY_TIMEOUT: 42m
