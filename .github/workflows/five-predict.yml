@@ -1,0 +1,53 @@
+name: Five systems - prospective route predictions
+on:
+  push:
+    branches: [study/five-system-failover]
+  workflow_dispatch:
+permissions: {contents: read, actions: read}
+jobs:
+  predict:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Forecast five')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [deathstar, otel, petclinic, fineract, train-ticket]
+    env:
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.13'}
+      - run: |
+          python -m pip install -q pyyaml==6.0.2 requests==2.32.3
+          python -m unittest discover -s tests -p test_five_model.py
+      - name: Fetch the registered healthy evidence only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(jq -r --arg s "$SYSTEM" '.[$s]' protocol/five-sources.json)
+          for poll in {1..90}; do
+            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100")
+            state=$(jq -r --arg n "capture ($SYSTEM)" '.jobs[]|select(.name==$n)|.conclusion // "active"' <<< "$jobs")
+            if [[ "$state" == success ]]; then break; fi
+            if [[ "$state" != active ]]; then echo "Source unavailable $state"; exit 1; fi
+            sleep 30
+          done
+          gh run download "$run" -n "healthy-$SYSTEM" --dir inputs
+          jq -e --arg run "$run" '.run==$run' inputs/healthy.json
+      - name: Verify structural projection with stock PBS and calculate routes
+        run: |
+          bash scripts/pbs.sh
+          python -u -m study.five_predict "$SYSTEM"
+          cp evidence/pbs-binaries.sha256 publication/
+          (cd publication && sha256sum forecast.json > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: prediction-${{ matrix.system }}
+          path: |
+            publication/
+            evidence/structural/
+          if-no-files-found: error

@@ -220,7 +220,7 @@ def preflight(folder, system, op, contract, docs, counts):
     static = folder/"inventory"
     static.mkdir()
     for name, doc in docs:
-        if system == "fineract":
+        if system in ("fineract","projected-compose"):
             doc = {"services": {service: {**conf, "deploy": {"replicas": counts[service]}}
                                 for service, conf in doc["services"].items() if service in counts}}
         elif doc["metadata"]["name"] not in counts:
@@ -229,7 +229,7 @@ def preflight(folder, system, op, contract, docs, counts):
     (static/"operation.tracetest.yaml").write_text(yaml.safe_dump({"type": "Test", "spec": {"id": op, "name": op,
         "trigger": {"type": "http", "httpRequest": {"url": "http://"+entry+path, "method": method}}}}), encoding="utf-8")
     save(folder/"goal.json", {"contract": {"name": "io.mb3r.procrustes.goal", "version": "0.1.0"},
-        "scope": {"namespaces": ["compose" if system == "fineract" else "transfer"], "services": sorted({entry, *targets})},
+        "scope": {"namespaces": ["compose" if system in ("fineract","projected-compose") else "transfer"], "services": sorted({entry, *targets})},
         "operation": {"id": op, "entry_service": entry, "method": method, "path": path,
                       "mandatory_targets": list(targets), "scenario_ref": "operation.tracetest.yaml"}})
     binary("procrustes", "analyze", "--source", "execution="+str(static.resolve()), "--goal", folder/"goal.json",
