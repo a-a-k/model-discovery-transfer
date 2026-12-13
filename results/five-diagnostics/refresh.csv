@@ -1,0 +1,7 @@
+run,setting,service,events,median_ms,requested_2s,debug_requested,restarts
+49152314942,regular,ts-seat-service,0,,False,True,1
+49152314942,regular,ts-preserve-service,15,30000.66,False,True,1
+49152314942,regular,ts-security-service,15,30000.785000000003,False,True,1
+49152314942,deadline,ts-seat-service,1,,True,True,1
+49152314942,deadline,ts-preserve-service,178,2000.53,True,True,1
+49152314942,deadline,ts-security-service,179,2000.66,True,True,2

@@ -1,0 +1,9 @@
+run,setting,period_ms,block,op,victim,exit_ms,down_low_ms,down_high_ms,check_status,check_duration_ms,estimated_check_start_low_ms,estimated_check_start_high_ms,n,failed,timeouts,logged,failed_to_victim,failed_to_survivors,last_failed_start_ms,last_victim_start_ms,failed_after_period,failed_after_exit_plus_period,failed_after_down,late_committed,late_writes_no_matching_effect,late_writes_effect_unknown,after_period_to_victim,after_period_no_connection
+49152450227,regular,1000,control,read-account,first,84.334,1540.333,1592.738,L4TOUT,999,541.333,593.738,4000,0,0,3995,0,0,,-8.492,0,0,0,0,0,0,0,0
+49152450227,regular,1000,fault,read-account,first,84.334,1540.333,1592.738,L4TOUT,999,541.333,593.738,4000,63,60,3994,63,0,1546.508,1546.508,24,21,0,0,0,0,24,24
+49152450227,regular,1000,control,deposit,first,84.334,1540.333,1592.738,L4TOUT,999,541.333,593.738,1000,0,0,994,0,0,,-116.492,0,0,0,0,0,0,0,0
+49152450227,regular,1000,fault,deposit,first,84.334,1540.333,1592.738,L4TOUT,999,541.333,593.738,1000,8,8,996,8,0,1287.508,1287.508,2,1,0,0,8,0,2,2
+49152450227,deadline,2000,control,read-account,first,76.558,2462.33,2514.431,L4TOUT,2001,461.33,513.431,4000,0,0,3999,0,0,,-8.198,0,0,0,0,0,0,0,0
+49152450227,deadline,2000,fault,read-account,first,76.558,2462.33,2514.431,L4TOUT,2001,461.33,513.431,4000,100,98,3995,100,0,2453.802,2453.802,19,17,0,0,0,0,19,19
+49152450227,deadline,2000,control,deposit,first,76.558,2462.33,2514.431,L4TOUT,2001,461.33,513.431,1000,0,0,1000,0,0,,-116.198,0,0,0,0,0,0,0,0
+49152450227,deadline,2000,fault,deposit,first,76.558,2462.33,2514.431,L4TOUT,2001,461.33,513.431,1000,13,13,997,13,0,2324.802,2324.802,3,1,0,0,13,0,3,3
