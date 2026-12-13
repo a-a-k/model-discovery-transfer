@@ -78,6 +78,11 @@ jobs:
           ref: e6b823017db06ff54b3c44d76e04dbd4454c5a82
           path: .run/reference
           persist-credentials: false
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        if: matrix.system == 'petclinic'
+        with:
+          path: ~/.m2/repository
+          key: petclinic-jdk17-3858f9c6
       - if: matrix.system != 'fineract' && matrix.system != 'train-ticket'
         run: bash scripts/five-legacy.sh "$SYSTEM"
       - run: python -u -m study.five_validate "$SYSTEM" "$PROFILE"
