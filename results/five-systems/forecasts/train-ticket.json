@@ -1,0 +1,140 @@
+{
+  "system": "train-ticket",
+  "capture_run": "49144915446",
+  "capture_sha": "2d443790ed94bc1a0bd39582c8d70b6b7aed4ba1",
+  "input_sha256": "06565bad9913a4a5d7cc19bd93fe8920dc7a57ebba10e4feaf96cd65a01befda",
+  "capture_seconds": 1147.867790222168,
+  "calculation_seconds": 0.2036600469999712,
+  "operations": {
+    "search": {
+      "system": "train-ticket",
+      "operation": "search",
+      "seen": 433,
+      "complete": 430,
+      "ack_joined": 0,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 30000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.9922480620155039,
+          "M2": 0.32176737904392766,
+          "M3": 0.9575112359431525,
+          "M3_independent": 0.9575112359431525,
+          "direct": 0.9575112359431526
+        },
+        {
+          "period_ms": 30000,
+          "window_ms": 29000,
+          "M0": 0.0,
+          "M1": 0.9922480620155039,
+          "M2": 0.17176737904392764,
+          "M3": 0.5109996080361757,
+          "M3_independent": 0.5109996080361757,
+          "direct": 0.5109996080361757
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.9922480620155039,
+          "M2": 0.15993340673502315,
+          "M3": 0.4716057914083817,
+          "M3_independent": 0.47160579140838166,
+          "direct": 0.4716057914083817
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 29000,
+          "M0": 0.0,
+          "M1": 0.9922480620155039,
+          "M2": 0.01102989011965677,
+          "M3": 0.03252453733850908,
+          "M3_independent": 0.03252453733850908,
+          "direct": 0.03252453733850908
+        }
+      ],
+      "route_patterns": 430,
+      "cpu_ns": {
+        "parse": 4906993,
+        "all_models": 18582360,
+        "direct_shared_only": 2151352
+      },
+      "offered": 460,
+      "route_multiplicities": {
+        "6": 430
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    },
+    "reserve": {
+      "system": "train-ticket",
+      "operation": "reserve",
+      "seen": 110,
+      "complete": 107,
+      "ack_joined": 0,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 30000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.8473520249221184,
+          "M2": 0.3220882055036345,
+          "M3": 0.81732441298027,
+          "M3_independent": 0.8286354267684988,
+          "direct": 0.8173244129802699
+        },
+        {
+          "period_ms": 30000,
+          "window_ms": 29000,
+          "M0": 0.0,
+          "M1": 0.8473520249221184,
+          "M2": 0.1720882055036345,
+          "M3": 0.4360160017653167,
+          "M3_independent": 0.515442557899969,
+          "direct": 0.4360160017653167
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.8473520249221184,
+          "M2": 0.16466408155882126,
+          "M3": 0.39770523313615463,
+          "M3_independent": 0.46380081799967854,
+          "direct": 0.39770523313615463
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 29000,
+          "M0": 0.0,
+          "M1": 0.8473520249221184,
+          "M2": 0.011356143555780776,
+          "M3": 0.02742794711283825,
+          "M3_independent": 0.03198626331032266,
+          "direct": 0.02742794711283825
+        }
+      ],
+      "route_patterns": 107,
+      "cpu_ns": {
+        "parse": 648445,
+        "all_models": 5420877,
+        "direct_shared_only": 473876
+      },
+      "offered": 115,
+      "route_multiplicities": {
+        "5": 107
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    }
+  }
+}

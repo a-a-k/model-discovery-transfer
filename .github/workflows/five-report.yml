@@ -10,7 +10,7 @@ on:
 permissions: {contents: read, actions: read}
 jobs:
   summarize:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Report five')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Report five') || startsWith(github.event.head_commit.message, 'Replay five')
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ '${{ inputs.replay }}' = true ]]; then
+          if [[ '${{ inputs.replay || startsWith(github.event.head_commit.message, 'Replay five') }}' = true ]]; then
             (cd results/five-systems && sha256sum -c SHA256SUMS)
             python -u -m study.five_report --replay
           else

@@ -1,0 +1,140 @@
+{
+  "system": "fineract",
+  "capture_run": "49144915446",
+  "capture_sha": "2d443790ed94bc1a0bd39582c8d70b6b7aed4ba1",
+  "input_sha256": "37f7f75edb5d0a9424da83c1b334bcea7310ebe0aa7acae862464317d5c57972",
+  "capture_seconds": 329.57418990135193,
+  "calculation_seconds": 0.19320595799999296,
+  "operations": {
+    "read-account": {
+      "system": "fineract",
+      "operation": "read-account",
+      "seen": 4000,
+      "complete": 4000,
+      "ack_joined": 4000,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 1000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.3333333333333333,
+          "M2": 0.08333333333333333,
+          "M3": 0.08333333333333333,
+          "M3_independent": 0.08333333333333333,
+          "direct": 0.08333333333333333
+        },
+        {
+          "period_ms": 1000,
+          "window_ms": 36000,
+          "M0": 0.0,
+          "M1": 0.3333333333333333,
+          "M2": 0.004629629629629629,
+          "M3": 0.004629629629629629,
+          "M3_independent": 0.004629629629629629,
+          "direct": 0.004629629629629629
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.3333333333333333,
+          "M2": 0.16666666666666666,
+          "M3": 0.16666666666666666,
+          "M3_independent": 0.16666666666666666,
+          "direct": 0.16666666666666666
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 36000,
+          "M0": 0.0,
+          "M1": 0.3333333333333333,
+          "M2": 0.009259259259259259,
+          "M3": 0.009259259259259259,
+          "M3_independent": 0.009259259259259259,
+          "direct": 0.009259259259259259
+        }
+      ],
+      "route_patterns": 3,
+      "cpu_ns": {
+        "parse": 11962022,
+        "all_models": 86722,
+        "direct_shared_only": 17468
+      },
+      "offered": 4000,
+      "route_multiplicities": {
+        "1": 4000
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    },
+    "deposit": {
+      "system": "fineract",
+      "operation": "deposit",
+      "seen": 1000,
+      "complete": 1000,
+      "ack_joined": 1000,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 1000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.3333333333333333,
+          "M2": 0.08333333333333333,
+          "M3": 0.08333333333333333,
+          "M3_independent": 0.08333333333333333,
+          "direct": 0.08333333333333333
+        },
+        {
+          "period_ms": 1000,
+          "window_ms": 36000,
+          "M0": 0.0,
+          "M1": 0.3333333333333333,
+          "M2": 0.004629629629629629,
+          "M3": 0.004629629629629629,
+          "M3_independent": 0.004629629629629629,
+          "direct": 0.004629629629629629
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.3333333333333333,
+          "M2": 0.16666666666666666,
+          "M3": 0.16666666666666666,
+          "M3_independent": 0.16666666666666666,
+          "direct": 0.16666666666666666
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 36000,
+          "M0": 0.0,
+          "M1": 0.3333333333333333,
+          "M2": 0.009259259259259259,
+          "M3": 0.009259259259259259,
+          "M3_independent": 0.009259259259259259,
+          "direct": 0.009259259259259259
+        }
+      ],
+      "route_patterns": 3,
+      "cpu_ns": {
+        "parse": 2493041,
+        "all_models": 66893,
+        "direct_shared_only": 13101
+      },
+      "offered": 1000,
+      "route_multiplicities": {
+        "1": 1000
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    }
+  }
+}

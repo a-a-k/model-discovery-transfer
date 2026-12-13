@@ -1,0 +1,270 @@
+{
+  "system": "petclinic",
+  "capture_run": "49145249108",
+  "capture_sha": "5e9f0f134291102caa7de614c3091c6887986ac3",
+  "input_sha256": "12bb4d3f302a4aea871d78ae9ad3676cfd77dc1da66edaef331b8b6ad37df16a",
+  "capture_seconds": 173.76114130020142,
+  "calculation_seconds": 0.35362061499995434,
+  "operations": {
+    "list_owners": {
+      "system": "petclinic",
+      "operation": "list_owners",
+      "seen": 60,
+      "complete": 60,
+      "ack_joined": 60,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 500,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.0,
+          "M2": 0.0,
+          "M3": 0.0,
+          "M3_independent": 0.0,
+          "direct": 0.0
+        },
+        {
+          "period_ms": 500,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.0,
+          "M2": 0.0,
+          "M3": 0.0,
+          "M3_independent": 0.0,
+          "direct": 0.0
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.0,
+          "M2": 0.0,
+          "M3": 0.0,
+          "M3_independent": 0.0,
+          "direct": 0.0
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.0,
+          "M2": 0.0,
+          "M3": 0.0,
+          "M3_independent": 0.0,
+          "direct": 0.0
+        }
+      ],
+      "route_patterns": 1,
+      "cpu_ns": {
+        "parse": 103272,
+        "all_models": 24896,
+        "direct_shared_only": 9698
+      },
+      "offered": 60,
+      "route_multiplicities": {
+        "0": 60
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    },
+    "owner_details_with_visits": {
+      "system": "petclinic",
+      "operation": "owner_details_with_visits",
+      "seen": 60,
+      "complete": 60,
+      "ack_joined": 60,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 500,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.05754027827307499,
+          "M3": 0.05754027827307499,
+          "M3_independent": 0.05754027827307499,
+          "direct": 0.057540278273075
+        },
+        {
+          "period_ms": 500,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.0019180092757691667,
+          "M3": 0.0019180092757691667,
+          "M3_independent": 0.0019180092757691667,
+          "direct": 0.0019180092757691667
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.24495264456826873,
+          "M3": 0.24495264456826873,
+          "M3_independent": 0.24495264456826873,
+          "direct": 0.24495264456826873
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.008165088152275625,
+          "M3": 0.008165088152275625,
+          "M3_independent": 0.008165088152275625,
+          "direct": 0.008165088152275625
+        }
+      ],
+      "route_patterns": 60,
+      "cpu_ns": {
+        "parse": 212386,
+        "all_models": 1553656,
+        "direct_shared_only": 158605
+      },
+      "offered": 60,
+      "route_multiplicities": {
+        "1": 60
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    },
+    "create_visit": {
+      "system": "petclinic",
+      "operation": "create_visit",
+      "seen": 60,
+      "complete": 60,
+      "ack_joined": 60,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 500,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.0608696484162875,
+          "M3": 0.0608696484162875,
+          "M3_independent": 0.060869648416287496,
+          "direct": 0.0608696484162875
+        },
+        {
+          "period_ms": 500,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.002028988280542917,
+          "M3": 0.002028988280542917,
+          "M3_independent": 0.0020289882805429164,
+          "direct": 0.002028988280542917
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.2483608089790719,
+          "M3": 0.2483608089790719,
+          "M3_independent": 0.2483608089790719,
+          "direct": 0.24836080897907187
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.008278693632635729,
+          "M3": 0.008278693632635729,
+          "M3_independent": 0.008278693632635729,
+          "direct": 0.008278693632635729
+        }
+      ],
+      "route_patterns": 60,
+      "cpu_ns": {
+        "parse": 204762,
+        "all_models": 1553575,
+        "direct_shared_only": 155680
+      },
+      "offered": 60,
+      "route_multiplicities": {
+        "1": 60
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    },
+    "list_vets": {
+      "system": "petclinic",
+      "operation": "list_vets",
+      "seen": 60,
+      "complete": 60,
+      "ack_joined": 60,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 500,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.0,
+          "M2": 0.0,
+          "M3": 0.0,
+          "M3_independent": 0.0,
+          "direct": 0.0
+        },
+        {
+          "period_ms": 500,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.0,
+          "M2": 0.0,
+          "M3": 0.0,
+          "M3_independent": 0.0,
+          "direct": 0.0
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.0,
+          "M2": 0.0,
+          "M3": 0.0,
+          "M3_independent": 0.0,
+          "direct": 0.0
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.0,
+          "M2": 0.0,
+          "M3": 0.0,
+          "M3_independent": 0.0,
+          "direct": 0.0
+        }
+      ],
+      "route_patterns": 1,
+      "cpu_ns": {
+        "parse": 109664,
+        "all_models": 20348,
+        "direct_shared_only": 7745
+      },
+      "offered": 60,
+      "route_multiplicities": {
+        "0": 60
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    }
+  }
+}

@@ -1,0 +1,205 @@
+{
+  "system": "otel",
+  "capture_run": "49144915446",
+  "capture_sha": "2d443790ed94bc1a0bd39582c8d70b6b7aed4ba1",
+  "input_sha256": "6ce6f36384057250ceea510ee3282beb5c065db9401f59bedc5db5d59ec939c0",
+  "capture_seconds": 113.68697810173035,
+  "calculation_seconds": 0.23393942099983178,
+  "operations": {
+    "browse_product": {
+      "system": "otel",
+      "operation": "browse_product",
+      "seen": 80,
+      "complete": 80,
+      "ack_joined": 80,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 500,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.061618004460081255,
+          "M3": 0.061618004460081255,
+          "M3_independent": 0.06161800446008124,
+          "direct": 0.06161800446008125
+        },
+        {
+          "period_ms": 500,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.0020539334820027086,
+          "M3": 0.0020539334820027086,
+          "M3_independent": 0.0020539334820027086,
+          "direct": 0.002053933482002708
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.2491155167400203,
+          "M3": 0.2491155167400203,
+          "M3_independent": 0.2491155167400203,
+          "direct": 0.2491155167400203
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.008303850558000678,
+          "M3": 0.008303850558000678,
+          "M3_independent": 0.008303850558000677,
+          "direct": 0.008303850558000677
+        }
+      ],
+      "route_patterns": 80,
+      "cpu_ns": {
+        "parse": 188086,
+        "all_models": 1192722,
+        "direct_shared_only": 134290
+      },
+      "offered": 80,
+      "route_multiplicities": {
+        "1": 80
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    },
+    "add_to_cart": {
+      "system": "otel",
+      "operation": "add_to_cart",
+      "seen": 80,
+      "complete": 80,
+      "ack_joined": 80,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 500,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.06162251378926875,
+          "M3": 0.06162251378926875,
+          "M3_independent": 0.06162251378926875,
+          "direct": 0.06162251378926875
+        },
+        {
+          "period_ms": 500,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.0020540837929756252,
+          "M3": 0.0020540837929756252,
+          "M3_independent": 0.0020540837929756252,
+          "direct": 0.002054083792975625
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.24912010344731716,
+          "M3": 0.24912010344731716,
+          "M3_independent": 0.24912010344731716,
+          "direct": 0.2491201034473172
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.008304003448243906,
+          "M3": 0.008304003448243906,
+          "M3_independent": 0.008304003448243906,
+          "direct": 0.008304003448243906
+        }
+      ],
+      "route_patterns": 80,
+      "cpu_ns": {
+        "parse": 226411,
+        "all_models": 1175020,
+        "direct_shared_only": 124339
+      },
+      "offered": 80,
+      "route_multiplicities": {
+        "1": 80
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    },
+    "checkout": {
+      "system": "otel",
+      "operation": "checkout",
+      "seen": 80,
+      "complete": 80,
+      "ack_joined": 80,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 500,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 1.0,
+          "M2": 0.06163777079683125,
+          "M3": 0.11994874793961563,
+          "M3_independent": 0.11994874793961563,
+          "direct": 0.11994874793961563
+        },
+        {
+          "period_ms": 500,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 1.0,
+          "M2": 0.0020545923598943748,
+          "M3": 0.003998291597987187,
+          "M3_independent": 0.003998291597987187,
+          "direct": 0.003998291597987188
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 1.0,
+          "M2": 0.2491354536367078,
+          "M3": 0.4948875237036539,
+          "M3_independent": 0.4948875237036539,
+          "direct": 0.4948875237036539
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 1.0,
+          "M2": 0.008304515121223594,
+          "M3": 0.0164962507901218,
+          "M3_independent": 0.0164962507901218,
+          "direct": 0.0164962507901218
+        }
+      ],
+      "route_patterns": 80,
+      "cpu_ns": {
+        "parse": 317313,
+        "all_models": 2130241,
+        "direct_shared_only": 223131
+      },
+      "offered": 80,
+      "route_multiplicities": {
+        "3": 80
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    }
+  }
+}

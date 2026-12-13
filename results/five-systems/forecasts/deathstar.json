@@ -1,0 +1,205 @@
+{
+  "system": "deathstar",
+  "capture_run": "49144915446",
+  "capture_sha": "2d443790ed94bc1a0bd39582c8d70b6b7aed4ba1",
+  "input_sha256": "0d99fa98fb7e56745e7b3e4e5a6697ae2d10786e4479aa6c9482a976c760ce95",
+  "capture_seconds": 110.96501445770264,
+  "calculation_seconds": 0.23117713600004208,
+  "operations": {
+    "compose_post": {
+      "system": "deathstar",
+      "operation": "compose_post",
+      "seen": 80,
+      "complete": 80,
+      "ack_joined": 80,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 500,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.061820785173656245,
+          "M3": 0.061820785173656245,
+          "M3_independent": 0.061820785173656245,
+          "direct": 0.061820785173656245
+        },
+        {
+          "period_ms": 500,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.002060692839121875,
+          "M3": 0.002060692839121875,
+          "M3_independent": 0.0020606928391218747,
+          "direct": 0.002060692839121875
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.24931923535591408,
+          "M3": 0.24931923535591408,
+          "M3_independent": 0.24931923535591408,
+          "direct": 0.24931923535591405
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.008310641178530469,
+          "M3": 0.008310641178530469,
+          "M3_independent": 0.008310641178530469,
+          "direct": 0.008310641178530469
+        }
+      ],
+      "route_patterns": 78,
+      "cpu_ns": {
+        "parse": 162619,
+        "all_models": 1188021,
+        "direct_shared_only": 122990
+      },
+      "offered": 80,
+      "route_multiplicities": {
+        "1": 80
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    },
+    "read_home_timeline": {
+      "system": "deathstar",
+      "operation": "read_home_timeline",
+      "seen": 80,
+      "complete": 80,
+      "ack_joined": 80,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 500,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.0,
+          "M2": 0.0,
+          "M3": 0.0,
+          "M3_independent": 0.0,
+          "direct": 0.0
+        },
+        {
+          "period_ms": 500,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.0,
+          "M2": 0.0,
+          "M3": 0.0,
+          "M3_independent": 0.0,
+          "direct": 0.0
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.0,
+          "M2": 0.0,
+          "M3": 0.0,
+          "M3_independent": 0.0,
+          "direct": 0.0
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.0,
+          "M2": 0.0,
+          "M3": 0.0,
+          "M3_independent": 0.0,
+          "direct": 0.0
+        }
+      ],
+      "route_patterns": 1,
+      "cpu_ns": {
+        "parse": 91656,
+        "all_models": 17016,
+        "direct_shared_only": 6018
+      },
+      "offered": 80,
+      "route_multiplicities": {
+        "0": 80
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    },
+    "read_user_timeline": {
+      "system": "deathstar",
+      "operation": "read_user_timeline",
+      "seen": 80,
+      "complete": 80,
+      "ack_joined": 80,
+      "status": "conditional",
+      "profiles": [
+        {
+          "period_ms": 500,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.06224036589744375,
+          "M3": 0.06224036589744375,
+          "M3_independent": 0.06224036589744375,
+          "direct": 0.06224036589744374
+        },
+        {
+          "period_ms": 500,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.002074678863248125,
+          "M3": 0.002074678863248125,
+          "M3_independent": 0.002074678863248125,
+          "direct": 0.002074678863248125
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 2000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.24974015709936093,
+          "M3": 0.24974015709936093,
+          "M3_independent": 0.24974015709936093,
+          "direct": 0.24974015709936093
+        },
+        {
+          "period_ms": 2000,
+          "window_ms": 60000,
+          "M0": 0.0,
+          "M1": 0.5,
+          "M2": 0.008324671903312032,
+          "M3": 0.008324671903312032,
+          "M3_independent": 0.008324671903312032,
+          "direct": 0.008324671903312032
+        }
+      ],
+      "route_patterns": 75,
+      "cpu_ns": {
+        "parse": 185671,
+        "all_models": 1043761,
+        "direct_shared_only": 110291
+      },
+      "offered": 80,
+      "route_multiplicities": {
+        "1": 80
+      },
+      "stock": {
+        "healthy": 1,
+        "withdraw": 1
+      },
+      "scope": "conditional on complete observed calls, fail on stale required contact"
+    }
+  }
+}
