@@ -21,7 +21,7 @@ from .live import read_client_events, require_actions, save
 
 
 def count(rows,op,window):
-    chosen=[r for r in rows if r["op"]==op and 0<=r["ms"]<window]
+    chosen=[r for r in rows if r["op"]==op and 0<=r["ms"]<window and not r.get("outside")]
     return dict(n=len(chosen),lost=sum(not r["ok"] for r in chosen),
                 late=sum(r["late"] for r in chosen),audit_unknown=sum(r["audit"] is None for r in chosen),
                 audit_failed=sum(r["audit"] is False for r in chosen))
@@ -205,7 +205,7 @@ export const options = { setupTimeout:'150s',""")
         print(label,len(rows),"first_ms",first,"failed",dict(Counter(r["op"] for r in rows if not r["ok"])),flush=True)
 
 
-def main():
+def main(implementation=Validation):
     require_actions()
     system,profile=sys.argv[1:]
     payload=Path("inputs/publication/forecast.json").read_bytes()
@@ -213,7 +213,7 @@ def main():
     if forecast["system"]!=system or set(forecast["operations"])!=set(OPS[system]):
         raise ValueError("Mismatched forecast")
     seed=f"{os.environ.get('DRAW_ID',os.environ['GITHUB_RUN_ID'])}/{system}"
-    validation=Validation(system,profile,seed)
+    validation=implementation(system,profile,seed)
     root=Path.cwd()
     start=time.time()
     if system in LEGACY:
@@ -228,6 +228,7 @@ def main():
     if len(cells)!=2*len(OPS[system]):
         raise ValueError("Profile coverage mismatch")
     report=dict(system=system,profile=profile,slot=validation.slot,seed=seed,period_ms=validation.period,
+                alignment=getattr(validation,"alignment","absence"),timing=getattr(validation,"timing",{}),
                 revision=os.environ["GITHUB_SHA"],run=os.environ["GITHUB_RUN_ID"],elapsed=time.time()-start,
                 forecast_sha256=hashlib.sha256(payload).hexdigest(),windows=validation.windows,cells=cells)
     save(Path("publication/validation.json"),report)
