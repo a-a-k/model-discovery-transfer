@@ -19,7 +19,8 @@ LEGACY = {"deathstar": "deathstarbench_social_network", "otel": "opentelemetry_d
           "petclinic": "spring_petclinic_microservices"}
 
 
-def legacy(system):
+def legacy(system, validation=None):
+    rc=fixture=None
     from telemetry_availability import v3_comparison_acquisition_v1 as a
     from telemetry_availability.v3_ordinary_identity_v2 import DS_ENTRIES, replica_identity
     profile_id = LEGACY[system]
@@ -34,6 +35,8 @@ def legacy(system):
         _, rc, config, profile, runtime = a.config_objects()
         fixture = a.adapt_fixture(a.read(bundle/"fixture.json"))
         path = a.petclinic_compose(bundle, out, rc, "split")
+        if validation:
+            validation.configure(out/"haproxy.cfg")
         a.command(["docker","compose","-f",str(path),"up","-d"], log=out/"logs/start.log")
         until = time.monotonic()+rc["startup_deadline_seconds"]
         while time.monotonic() < until:
@@ -56,6 +59,8 @@ def legacy(system):
     config = a.replace(config,request_rate_per_second=settings["request_rate_per_second"],
                        request_workers=settings["request_workers"])
     duration = settings["baseline_seconds"]
+    if validation:
+        return validation.legacy(a,config,rc,profile,runtime,path,namespace,fixture,duration,settings)
     start = a._utc_now()
     if system == "petclinic":
         identity = dict(profile=profile_id,placement="split",failure_law="N",repetition=0)
@@ -116,10 +121,12 @@ def alter_bank():
                       "backend:response.headers['X-Study-Replica'] || '',elapsed_ms:elapsed,status:response.status"))
 
 
-def modern(system):
+def modern(system, validation=None):
     bank = system=="fineract"
     if bank:
         alter_bank()
+    if validation:
+        validation.prepare()
     subprocess.run(["bash",f"scripts/{system}.sh","up","full","3"],check=True)
     batch = schedule(system,"hour" if bank else "segment","full")
     load = Load(system,801,"five-healthy")
@@ -130,6 +137,8 @@ def modern(system):
             controlled_block(load,batch,f"warm-{i}",i)
         time.sleep(60)
         subprocess.run(["bash","scripts/obi.sh",system],check=True)
+    if validation:
+        return validation.modern(load,batch)
     label="baseline"
     rows=physical_contract(load,label,batch,3)
     def live_orders():

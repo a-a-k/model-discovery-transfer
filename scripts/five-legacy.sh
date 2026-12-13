@@ -43,5 +43,9 @@ else
 fi
 python -m telemetry_availability pin-live-compose --config configs/m7_runtime_pilot.yaml --profile "$profile" --input "$out/rendered.json" --out "$out/base.json" --audit "$out/base-audit.json" "${args[@]}"
 python -m telemetry_availability prepare-placement-compose --config configs/m7b_placement_pilot.yaml --profile "$profile" --placement split --input "$out/base.json" --base-audit "$out/base-audit.json" --out "$out/pinned-compose.json" --audit "$out/image-lock-audit.json" --haproxy "$out/haproxy.cfg"
+if [[ ${PROFILE:-regular} == deadline ]]; then
+  grep -q 'inter 500ms fall 1' "$out/haproxy.cfg"
+  sed -i 's/inter 500ms fall 1/inter 2000ms fall 1/g' "$out/haproxy.cfg"
+fi
 docker compose -f "$out/pinned-compose.json" pull --quiet
 docker compose -f "$out/pinned-compose.json" up -d --no-build --wait --wait-timeout 360

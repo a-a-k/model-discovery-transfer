@@ -1,5 +1,11 @@
 # Transfer of trace-based model discovery and graph simulation
 
+## Five-system replica withdrawal
+
+[Prospective design, assumptions and workload sizes](protocol/five-system-validation.md) · [Decision and cost criteria](protocol/five-system-decision.md)
+
+The GitHub Actions matrix records healthy routes, seals forecasts, then compares them with real replica withdrawals on separate deployments. The four variants test address refresh and repeated calls. Each report keeps the operation, routing setting, exposure window and observed denominator. The older random-outage results remain a separate experiment.
+
 ## Reproduce the ICSE-NIER random-outage experiment
 
 The replication compares PBS availability forecasts with live HTTP availability on Apache Fineract and full Train Ticket. Each system runs without application replication and with three instances of a selected application tier (Fineract API or Train Ticket order service). Storage, shared infrastructure and all other services keep their specified replica counts. The registered failure levels are 10%, 30%, 50%, 70% and 90% of the running data-plane instances. A draw stops a uniformly sampled set of `ceil(fraction × instances)` physical instances. Nominal levels that select the same count share the same observations. [Original protocol](https://arxiv.org/html/2506.11176v2#S3) · [Archived implementation](https://github.com/a-a-k/socialnet-resilience/tree/a4621f55937571173bb5bea098a527cf836913f1)
