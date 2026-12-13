@@ -1,0 +1,40 @@
+name: Five systems - mechanism diagnostics
+on:
+  push:
+    branches: [study/five-system-failover]
+permissions: {contents: read}
+jobs:
+  measure:
+    if: startsWith(github.event.head_commit.message, 'Diagnose train-ticket')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [regular, deadline]
+    env:
+      TT_READY_TIMEOUT: 42m
+      SYSTEM: ${{ startsWith(github.event.head_commit.message, 'Diagnose train-ticket') && 'train-ticket' || 'fineract' }}
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.13'}
+      - run: python -m pip install -q pyyaml==6.0.2 requests==2.32.3
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        if: env.SYSTEM == 'fineract'
+        with:
+          path: .run/fineract.tar.gz
+          key: fineract-official-1.16.1-85fdb4b1
+      - run: |
+          case "$SYSTEM" in
+            train-ticket) python -u -m study.five_rail_check "$PROFILE" ;;
+            fineract) python -u -m study.five_bank_check "$PROFILE" ;;
+          esac
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: diagnosis-${{ env.SYSTEM }}-${{ matrix.profile }}
+          path: publication/
+          if-no-files-found: warn
