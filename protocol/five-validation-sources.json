@@ -1,0 +1,10 @@
+{
+  "continuous": "49146973116",
+  "stream_repeat": {},
+  "forecast": "49145502355",
+  "default": "49146096253",
+  "repeat": {
+    "otel/deadline": "49146280075",
+    "petclinic/regular": "49146391755"
+  }
+}

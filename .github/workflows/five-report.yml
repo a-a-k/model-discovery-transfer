@@ -1,0 +1,38 @@
+name: Five systems - evidence tables
+on:
+  push:
+    branches: [study/five-system-failover]
+  workflow_dispatch:
+    inputs:
+      replay:
+        type: boolean
+        default: true
+permissions: {contents: read, actions: read}
+jobs:
+  summarize:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Report five')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.13'}
+      - run: |
+          python -m pip install -q pyyaml==6.0.2 requests==2.32.3
+          python -m unittest discover -s tests -p 'test_five*.py'
+      - name: Check archives, replay scoring and retain costs of unsuccessful jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ '${{ inputs.replay }}' = true ]]; then
+            (cd results/five-systems && sha256sum -c SHA256SUMS)
+            python -u -m study.five_report --replay
+          else
+            python -u -m study.five_report
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: five-comparison
+          path: publication/
+          if-no-files-found: error
