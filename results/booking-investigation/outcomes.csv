@@ -1,0 +1,13 @@
+phase,arm,lane,window,search_n,search_lost,bookings,correct_by_2s_and_sql,lost,timeouts,no_ack_match_20s,no_ack_match_150s,new_match,verify_pool_wait,wait_then_timeout,wait_timeout_and_order,timeout_and_order,wrong_ack,duplicates,unknown,unknown_20s,audit_lag_s
+early,stock,b,control,460,1,115,114,1,0,0,0,0,0,0,0,0,0,0,0,0,150.12
+early,stock,b,fault,460,2,115,9,106,105,0,102,102,97,97,97,102,0,0,0,0,150.12
+early,stock,b,after_exclusion,327,0,81,0,81,81,0,81,81,81,81,81,81,0,0,0,0,150.12
+early,bounded,a,control,460,5,115,113,2,0,0,0,0,0,0,0,0,0,0,0,0,150.13
+early,bounded,a,fault,460,3,115,101,14,13,13,13,0,2,1,1,13,0,0,0,0,150.13
+early,bounded,a,after_exclusion,325,0,81,81,0,0,0,0,0,0,0,0,0,0,0,0,0,150.13
+late,stock,a,control,460,2,115,99,16,15,14,14,0,0,0,0,14,0,0,0,0,150.12
+late,stock,a,fault,460,18,115,4,111,111,79,80,1,66,64,48,80,0,0,0,0,150.12
+late,stock,a,after_exclusion,26,0,5,3,2,2,2,2,0,4,2,2,2,0,0,0,0,150.12
+late,bounded,b,control,460,0,115,115,0,0,0,0,0,0,0,0,0,0,0,0,0,150.11
+late,bounded,b,fault,460,4,115,105,10,9,3,3,0,0,0,0,3,0,0,0,0,150.11
+late,bounded,b,after_exclusion,41,0,11,11,0,0,0,0,0,0,0,0,0,0,0,0,0,150.11

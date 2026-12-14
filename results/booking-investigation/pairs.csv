@@ -1,0 +1,5 @@
+phase,arm,lane,slot,target_s,security_ms,preserve_ms,all_ms,stable,control_ok,pre_lost,post_lost,n_each,excess,topology_only_excess,extra_search_losses,issues
+early,stock,b,c,5.424,5314.845,8380.64,8380.64,True,True,1,106,115,105,0,1,{}
+early,bounded,a,c,5.424,5318.15,8505.617,8505.617,True,False,2,14,115,12,0,-2,{}
+late,stock,a,c,24.189,24038.629,27427.132,27427.132,True,False,16,111,115,95,0,16,{}
+late,bounded,b,c,24.189,24115.104,26338.595,26338.595,True,True,0,10,115,10,0,4,{}

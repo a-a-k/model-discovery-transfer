@@ -2,6 +2,10 @@
 
 ## Five-system replica withdrawal
 
+[Train Ticket booking investigation](protocol/booking-investigation.md#results-and-interpretation) · [Outcomes by deployment](results/booking-investigation/outcomes.csv) · [Candidate timeout patch](repair/bound-connect.patch)
+
+After one Order replica was withdrawn and all callers had refreshed their addresses, all 81 later bookings in the early original deployment timed out while waiting was observed in the connection pool. All 81 orders appeared between the 20 s and 150 s database audits. With a two-second connection timeout, 81 of 81 corresponding bookings were confirmed on time. Each timing pair had one weak pre-withdrawal control. This is diagnostic evidence with a candidate mitigation. PBS was unchanged.
+
 [Train Ticket client routing diagnosis](protocol/client-diagnosis.md#results-and-interpretation) · [Operations and reservation effects](results/order-clients/operations.csv) · [Caller-specific timing](results/order-clients/clients.csv)
 
 Four deployments tested different update intervals for Seat and for Security plus Preserve. In one clean-control deployment, 81 of 81 reservations starting after all three clients had logged the surviving addresses timed out. All 342 searches starting in the same period succeeded. The earlier model does not represent this persistence. These are single-deployment observations.

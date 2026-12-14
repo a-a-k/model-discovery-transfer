@@ -1,0 +1,37 @@
+phase,arm,lane,window,stage,factory,bookings,begin,connect,lease,read,other,response,error,started_late,over_2s,unfinished,longest_observed_ms,error_types
+early,stock,b,control,verify,InterceptingClientHttpRequestFactory,115,115,0,0,11,0,115,0,0,0,0,136,{}
+early,stock,b,control,lookup,InterceptingClientHttpRequestFactory,115,115,0,0,1,0,115,0,0,0,0,63,{}
+early,stock,b,control,create,InterceptingClientHttpRequestFactory,115,114,0,0,3,0,114,0,0,0,0,162,{}
+early,stock,b,fault,verify,InterceptingClientHttpRequestFactory,115,115,0,97,15,1,115,0,0,102,0,80720,{}
+early,stock,b,fault,lookup,InterceptingClientHttpRequestFactory,115,115,5,0,0,0,115,0,97,5,0,80682,{}
+early,stock,b,fault,create,InterceptingClientHttpRequestFactory,115,115,3,29,2,1,111,4,102,5,0,80437,"{""error_ConnectException"": 1, ""error_NoRouteToHostException"": 3}"
+early,stock,b,after_exclusion,verify,InterceptingClientHttpRequestFactory,81,81,0,81,8,1,81,0,0,81,0,77793,{}
+early,stock,b,after_exclusion,lookup,InterceptingClientHttpRequestFactory,81,81,0,0,0,0,81,0,81,0,0,81,{}
+early,stock,b,after_exclusion,create,InterceptingClientHttpRequestFactory,81,81,0,21,1,1,81,0,81,1,0,2036,{}
+early,bounded,a,control,verify,InterceptingClientHttpRequestFactory,115,115,0,0,5,0,115,0,0,0,0,171,{}
+early,bounded,a,control,lookup,InterceptingClientHttpRequestFactory,115,115,0,0,2,0,115,0,0,0,0,74,{}
+early,bounded,a,control,create,InterceptingClientHttpRequestFactory,115,114,0,0,6,0,113,1,0,0,0,236,"{""error_ConnectException"": 1}"
+early,bounded,a,fault,verify,InterceptingClientHttpRequestFactory,115,115,0,2,11,0,115,0,0,5,0,2179,{}
+early,bounded,a,fault,lookup,InterceptingClientHttpRequestFactory,115,115,5,0,3,0,115,0,0,5,0,2058,{}
+early,bounded,a,fault,create,InterceptingClientHttpRequestFactory,115,115,0,1,8,0,114,1,11,0,0,198,"{""error_ConnectException"": 1}"
+early,bounded,a,after_exclusion,verify,InterceptingClientHttpRequestFactory,81,81,0,0,5,0,81,0,0,0,0,226,{}
+early,bounded,a,after_exclusion,lookup,InterceptingClientHttpRequestFactory,81,81,0,0,1,0,81,0,0,0,0,91,{}
+early,bounded,a,after_exclusion,create,InterceptingClientHttpRequestFactory,81,81,0,0,3,0,81,0,0,0,0,125,{}
+late,stock,a,control,verify,InterceptingClientHttpRequestFactory,115,115,0,0,9,0,115,0,0,0,0,219,{}
+late,stock,a,control,lookup,InterceptingClientHttpRequestFactory,115,115,0,0,2,0,115,0,0,0,0,84,{}
+late,stock,a,control,create,InterceptingClientHttpRequestFactory,115,114,0,1,4,0,113,1,9,0,0,149,"{""error_ConnectException"": 1}"
+late,stock,a,fault,verify,InterceptingClientHttpRequestFactory,115,115,0,66,11,0,115,0,0,13,0,81080,{}
+late,stock,a,fault,lookup,InterceptingClientHttpRequestFactory,115,115,1,0,1,0,115,0,11,1,0,80376,{}
+late,stock,a,fault,create,InterceptingClientHttpRequestFactory,115,115,31,59,1,0,84,31,105,33,0,141685,"{""error_NoRouteToHostException"": 31}"
+late,stock,a,after_exclusion,verify,InterceptingClientHttpRequestFactory,5,5,0,4,0,0,5,0,0,0,0,1915,{}
+late,stock,a,after_exclusion,lookup,InterceptingClientHttpRequestFactory,5,5,0,0,0,0,5,0,0,0,0,22,{}
+late,stock,a,after_exclusion,create,InterceptingClientHttpRequestFactory,5,5,0,0,0,0,5,0,2,0,0,264,{}
+late,bounded,b,control,verify,InterceptingClientHttpRequestFactory,115,115,0,0,13,0,115,0,0,0,0,151,{}
+late,bounded,b,control,lookup,InterceptingClientHttpRequestFactory,115,115,0,0,1,1,115,0,0,0,0,79,{}
+late,bounded,b,control,create,InterceptingClientHttpRequestFactory,115,115,0,0,1,0,115,0,0,0,0,173,{}
+late,bounded,b,fault,verify,InterceptingClientHttpRequestFactory,115,115,0,0,13,0,115,0,0,3,0,2090,{}
+late,bounded,b,fault,lookup,InterceptingClientHttpRequestFactory,115,115,3,0,3,0,115,0,0,3,0,2020,{}
+late,bounded,b,fault,create,InterceptingClientHttpRequestFactory,115,115,6,0,5,0,108,7,3,6,0,2033,"{""error_NoHttpResponseException"": 1, ""error_SocketTimeoutException"": 6}"
+late,bounded,b,after_exclusion,verify,InterceptingClientHttpRequestFactory,11,11,0,0,1,0,11,0,0,0,0,102,{}
+late,bounded,b,after_exclusion,lookup,InterceptingClientHttpRequestFactory,11,11,0,0,1,0,11,0,0,0,0,27,{}
+late,bounded,b,after_exclusion,create,InterceptingClientHttpRequestFactory,11,11,0,0,1,0,11,0,0,0,0,154,{}
