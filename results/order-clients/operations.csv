@@ -1,0 +1,17 @@
+seat,booking,slot,op,window_ms,control_n,control_lost,control_late,control_valid,fault_n,fault_lost,fault_late,fault_audit_unknown,first_loss_ms,last_loss_ms,delta_per_1000,timeout_sql_match,timeout_sql_no_match,timeout_sql_unknown
+regular,regular,c,search,2000,35,0,0,False,35,34,34,0,12.73095703125,1965.73095703125,971.4286,,,
+regular,regular,c,search,29000,460,13,11,False,460,250,250,0,12.73095703125,28897.73095703125,515.2174,,,
+regular,regular,c,reserve,2000,5,0,0,False,5,5,5,0,452.73095703125,1915.73095703125,1000.0,,,
+regular,regular,c,reserve,29000,115,17,17,False,115,115,115,0,452.73095703125,28948.73095703125,852.1739,30,85,0
+regular,short,c,search,2000,35,0,0,True,35,3,0,0,149.5712890625,249.5712890625,85.7143,,,
+regular,short,c,search,29000,460,0,0,True,460,3,0,0,149.5712890625,249.5712890625,6.5217,,,
+regular,short,c,reserve,2000,5,0,0,True,5,2,0,0,450.5712890625,1308.5712890625,400.0,,,
+regular,short,c,reserve,29000,115,0,0,True,115,2,0,0,450.5712890625,1308.5712890625,17.3913,,,
+short,regular,c,search,2000,35,0,0,True,35,3,0,0,149.34521484375,250.34521484375,85.7143,,,
+short,regular,c,search,29000,460,0,0,True,460,3,0,0,149.34521484375,250.34521484375,6.5217,,,
+short,regular,c,reserve,2000,5,0,0,True,5,3,2,0,452.34521484375,1915.34521484375,600.0,,,
+short,regular,c,reserve,29000,115,0,0,True,115,109,108,0,452.34521484375,28947.34521484375,947.8261,11,97,0
+short,short,c,search,2000,35,0,0,True,35,3,0,0,99.271484375,200.271484375,85.7143,,,
+short,short,c,search,29000,460,0,0,True,460,3,0,0,99.271484375,200.271484375,6.5217,,,
+short,short,c,reserve,2000,5,0,0,True,5,2,1,0,705.271484375,1310.271484375,400.0,,,
+short,short,c,reserve,29000,115,0,0,True,115,4,3,0,705.271484375,2370.271484375,34.7826,0,3,0

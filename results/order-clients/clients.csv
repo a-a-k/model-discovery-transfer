@@ -1,0 +1,13 @@
+seat,booking,slot,caller,registered_before,nacos_excluded_ms,client_ids_stable,events,median_gap_ms,last_present_ms,last_stale_ms,first_exclusion_ms,control_opens,opens_to_victim,last_open_ms,retransmits,last_retransmit_ms,total_new_opens_post,first_attempt_to_victim_ms,attempts_after_logged_exclusion,observer_issues
+regular,regular,c,ts-seat-service,3,1652.927,True,7,30000.89,-6517.736,,23484.431,112,8,21144.932,40,40660.608,87,723.825,0,{}
+regular,regular,c,ts-preserve-service,3,1652.927,True,8,30000.67,-2058.155,,27934.489,81,6,8090.801,45,43732.231,41,1704.895,0,{}
+regular,regular,c,ts-security-service,3,1652.927,True,8,30001.12,-5812.065,,24189.223,3,2,1953.287,0,,2,1218.545,0,{}
+regular,short,c,ts-seat-service,3,1072.264,True,7,30000.79,-11703.95,,18296.082,30,2,432.91,0,,40,358.545,0,{}
+regular,short,c,ts-preserve-service,3,1072.264,True,122,2000.56,-1907.22,93.009,2100.028,26,1,1680.582,0,,18,1680.582,0,{}
+regular,short,c,ts-security-service,3,1072.264,True,123,2000.68,-705.185,,1295.871,3,2,1188.159,0,,2,482.766,0,{}
+short,regular,c,ts-seat-service,3,894.544,True,101,2000.51,-303.675,,1696.601,30,2,326.065,0,,32,234.944,0,{}
+short,regular,c,ts-preserve-service,3,894.544,True,8,30000.59,-22381.776,,7619.041,3,3,3330.998,27,39159.718,18,1994.397,0,{}
+short,regular,c,ts-security-service,3,894.544,True,8,30000.77,-24577.04,,5424.121,3,6,3390.203,40,22776.129,9,470.833,0,{}
+short,short,c,ts-seat-service,3,863.436,True,86,2000.46,-1496.369,504.268,2504.443,30,2,238.515,0,,32,191.588,0,{}
+short,short,c,ts-preserve-service,3,863.436,True,118,2000.39,-1450.358,549.893,2550.406,3,1,2375.299,9,38076.612,109,2375.299,0,{}
+short,short,c,ts-security-service,3,863.436,True,119,2000.5,-1309.664,691.187,2691.8,3,3,2378.135,18,38076.612,3,713.832,0,{}

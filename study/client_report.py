@@ -1,6 +1,5 @@
 """Cross-check archived client diagnostics. All scoring stays on Actions."""
 from collections import Counter
-import csv
 import gzip
 from hashlib import sha256
 from itertools import product

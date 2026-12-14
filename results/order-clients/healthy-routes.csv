@@ -1,0 +1,8 @@
+operation,callers,different_order_instances,operations
+reserve,seat seat seat preserve security,2,1
+reserve,security seat seat preserve seat,3,1
+reserve,security seat seat seat preserve,1,1
+reserve,security seat seat seat preserve,2,46
+reserve,security seat seat seat preserve,3,58
+search,seat seat seat seat seat seat,2,10
+search,seat seat seat seat seat seat,3,420
