@@ -1,0 +1,21 @@
+name: Booking connection timeout investigation
+on:
+  push:
+    branches: [study/five-system-failover]
+permissions: {contents: read}
+jobs:
+  verify-build:
+    if: startsWith(github.event.head_commit.message, 'Check booking build')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - run: |
+          source scripts/common.sh
+          checkout_subject train_ticket .run/train-ticket
+          python repair/build.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: booking-build-evidence
+          path: .run/booking/build.json

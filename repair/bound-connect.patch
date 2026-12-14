@@ -1,0 +1,22 @@
+diff --git a/ts-security-service/src/main/java/security/SecurityApplication.java b/ts-security-service/src/main/java/security/SecurityApplication.java
+--- a/ts-security-service/src/main/java/security/SecurityApplication.java
++++ b/ts-security-service/src/main/java/security/SecurityApplication.java
+@@ -29,4 +29,6 @@
+     @Bean
+     public RestTemplate restTemplate(RestTemplateBuilder builder) {
+-        return builder.build();
++        return builder
++                .setConnectTimeout(java.time.Duration.ofSeconds(2))
++                .build();
+     }
+diff --git a/ts-preserve-service/src/main/java/preserve/PreserveApplication.java b/ts-preserve-service/src/main/java/preserve/PreserveApplication.java
+--- a/ts-preserve-service/src/main/java/preserve/PreserveApplication.java
++++ b/ts-preserve-service/src/main/java/preserve/PreserveApplication.java
+@@ -29,4 +29,6 @@
+     @Bean
+     public RestTemplate restTemplate(RestTemplateBuilder builder) {
+-        return builder.build();
++        return builder
++                .setConnectTimeout(java.time.Duration.ofSeconds(2))
++                .build();
+     }
