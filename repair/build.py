@@ -35,7 +35,7 @@ for service in ("security","preserve"):
     lock=output("docker","image","inspect","--format","{{index .RepoDigests 0}}",image)
     jar=out/(name+"-1.0.jar")
     container=output("docker","create",image)
-    run("docker","cp",container,"/app/"+jar.name,str(jar))
+    run("docker","cp",container+":/app/"+jar.name,str(jar))
     work=Path(".run/classes")/service
     work.mkdir(parents=True)
     with zipfile.ZipFile(jar) as bundle:
