@@ -30,7 +30,8 @@ for service in ("security","preserve"):
     name=f"ts-{service}-service"
     file=f"{name}/src/main/java/{service}/{service.capitalize()}Application.java"
     src=root/file
-    image=f"codewisdom/{name}:1.0.0"
+    image={"ts-security-service":"codewisdom/ts-security-service@sha256:95e36b8c03b1e83af56be23f1e6c6eaa9ab4d2c8a524b4f00fe2ba1d0226a436",
+           "ts-preserve-service":"codewisdom/ts-preserve-service@sha256:38fb31c5484371a258f6b20f8f623ee4781d1289067a082d1cd5ca88699ef438"}[name]
     run("docker","pull",image)
     lock=output("docker","image","inspect","--format","{{index .RepoDigests 0}}",image)
     jar=out/(name+"-1.0.jar")

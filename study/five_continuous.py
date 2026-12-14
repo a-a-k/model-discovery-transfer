@@ -41,6 +41,9 @@ class Continuous(Validation):
         print(label,len(rows),"first_ms",self.windows[label]["first_ms"],"failed",
               dict(Counter(r["op"] for r in rows if not r["ok"])),flush=True)
 
+    def before_stream(self):
+        """Hook for a separate timed reproduction. Default schedule is unchanged."""
+
     def launch(self,command):
         # Return as soon as the isolated runner starts the command. The worker
         # waits for the actual exit while the request generator continues.
@@ -149,6 +152,7 @@ class Continuous(Validation):
             worker=threading.Thread(target=server.serve_forever,daemon=True)
             worker.start()
             try:
+                self.before_stream()
                 rows=prepared["control"]+prepared["fault"]
                 raw=send_block(load,"stream",dict(batch,seconds=batch["seconds"]*2,offered=len(rows)),rows)
             finally:

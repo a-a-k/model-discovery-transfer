@@ -1,5 +1,7 @@
 """Render the release manifests for the two documented runner footprints."""
 import argparse
+import os
+import hashlib
 import json
 from pathlib import Path
 
@@ -89,6 +91,20 @@ def applications(footprint, order_replicas=2):
         for entry in c.get("env", []):
             if entry["name"] == "JAVA_TOOL_OPTIONS":
                 entry["value"] += " -Xms40m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+        if os.environ.get("BOOKING_INVESTIGATION")=="yes" and name in ("ts-security-service","ts-preserve-service"):
+            arm=os.environ["BOOKING_ARM"]
+            if arm not in ("stock","bounded"):
+                raise ValueError("Unknown booking client")
+            base=Path(".run/booking")
+            build=json.loads((base/"build.json").read_text())[name]
+            jar=base/arm/build["jar"]
+            if hashlib.sha256(jar.read_bytes()).hexdigest()!=build[arm]:
+                raise ValueError("Unexpected application jar")
+            c["image"]=build["image"]
+            obj["spec"]["template"]["spec"].setdefault("volumes",[]).append(
+                {"name":"study-application","hostPath":{"path":str(jar.resolve()),"type":"File"}})
+            c.setdefault("volumeMounts",[]).append({"name":"study-application","mountPath":"/app/"+jar.name,"readOnly":True})
+            c["env"].append({"name":"BOOKING_STUDY_ARM","value":arm})
         c["resources"]={"requests":{"cpu":"35m","memory":"110Mi"},"limits":{"memory":"440Mi"}}
         yield obj
 

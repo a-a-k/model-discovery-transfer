@@ -63,6 +63,7 @@ public final class BookingProbe {
                 stage="create";
                 id=m.group(1);
             } else return execution.execute(request,body);
+            System.out.println("BOOK_FACTORY "+factory);
             Thread t=Thread.currentThread();
             String tag=key(id)+" "+stage;
             active.put(t,tag);

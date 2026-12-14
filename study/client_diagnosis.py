@@ -108,6 +108,9 @@ class Probe(Continuous):
         worker.start()
         self.observers.append((p,worker))
 
+    def after_measurement(self,load):
+        """Optional follow-up audit while client logs are still being collected."""
+
     def poll(self):
         while not self.stop.is_set():
             try:
@@ -150,6 +153,7 @@ class Probe(Continuous):
         self.follow(["sudo","tcpdump","-p","-l","-nn","-tt","-S","-s","96","-i","any",expr],self.packets.append)
         try:
             super().modern(load,batch)
+            self.after_measurement(load)
         finally:
             self.stop.set()
             if hasattr(self,"poller"):
