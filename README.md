@@ -2,6 +2,10 @@
 
 ## Five-system replica withdrawal
 
+[Train Ticket client routing diagnosis](protocol/client-diagnosis.md#results-and-interpretation) · [Operations and reservation effects](results/order-clients/operations.csv) · [Caller-specific timing](results/order-clients/clients.csv)
+
+Four deployments tested different update intervals for Seat and for Security plus Preserve. In one clean-control deployment, 81 of 81 reservations starting after all three clients had logged the surviving addresses timed out. All 342 searches starting in the same period succeeded. The earlier model does not represent this persistence. These are single-deployment observations.
+
 [Train Ticket recheck after separating tracing](results/five-recheck/recheck.csv) · [Diagnostics of the observed losses](protocol/five-diagnostic-notes.md) · [Fineract gateway timings](results/five-diagnostics/bank.csv) · [Train Ticket controls](results/five-diagnostics/rail.csv) · [Client refresh measurements](results/five-diagnostics/refresh.csv)
 
 [Prospective design, assumptions and workload sizes](protocol/five-system-validation.md) · [Decision and cost criteria](protocol/five-system-decision.md)
