@@ -31,6 +31,8 @@ def window(data,block,op,down):
                 failed_after_down=sum(r["ms"]>=down for r in failed) if down is not None else None,
                 control_crossing=sum(r["ms"]+r["elapsed_ms"]>=0 for r in rows) if block=="control" else 0,
                 wrong_side=sum((r["ms"]>=0)!=(block=="fault") for r in rows),
+                # k6 Date.now() truncates the sub-millisecond part of a start.
+                ambiguous=sum(block=="fault" and -1<r["ms"]<0 for r in rows),
                 unknown=sum(r["effect"] is None or r["count"] is None for r in writes),
                 no_ack_order=sum(r["effect"] is True and not r["ok"] for r in writes),
                 bad_ack=sum(r["ok"] and r["outcome"] is not True for r in writes),
@@ -75,10 +77,11 @@ def measure(d,ident,windows):
     pre,post=[total("lost",b) for b in ("control","fault")]
     valid=(good and not d["issues"] and d["audit_lag"]>=20 and duration is not None
            and all(x is not None and x>=0 for x in actual+check)
-           and all(r["observed"]==r["offered"] and not any(r[k] for k in
-               ("unknown","bad_ack","duplicates","invalid_write","failed_unlinked","wrong_side"))
+           and all(r["observed"]==r["offered"] and r["wrong_side"]==r["ambiguous"] and not any(r[k] for k in
+               ("unknown","bad_ack","duplicates","invalid_write","failed_unlinked"))
                and (r["block"]!="control" or 100*r["lost"]<=r["offered"]) for r in rows))
-    return dict(**ident,valid=valid,exit_ms=d["exit_ms"],probe_lo=before,probe_hi=after,
+    return dict(**ident,valid=valid,raw_sign_valid=valid and not any(r["wrong_side"] for r in rows),
+                ambiguous=total("ambiguous","fault"),exit_ms=d["exit_ms"],probe_lo=before,probe_hi=after,
                 down_lo=actual[0],down_hi=actual[1],check_ms=duration,
                 status=first["check_status"] if first else "",
                 start_lo=before-duration if None not in (duration,before) else None,
@@ -138,7 +141,9 @@ def main():
         full=bool(a and b)
         def diff(k):
             return round(a[k]-b[k],3) if full and None not in (a[k],b[k]) else None
-        pairs.append(dict(profile=profile,pair=i,complete=full,valid=full and a["valid"] and b["valid"]
+        pairs.append(dict(profile=profile,pair=i,complete=full,
+                          raw_sign_valid=full and a["raw_sign_valid"] and b["raw_sign_valid"],
+                          valid=full and a["valid"] and b["valid"]
                           and a["haproxy"]==b["haproxy"],
                           reference=(a or {}).get("excess_per_1000"),short=(b or {}).get("excess_per_1000"),
                           reduction=diff("excess_per_1000"),

@@ -34,6 +34,10 @@ class ProbeTest(unittest.TestCase):
                  count=None,effect=None,backend="second")
         metrics=window(dict(attempts=[row],victim="first"),"fault","deposit",80)
         self.assertEqual((metrics["unknown"],metrics["bad_ack"],metrics["failed_after_down"]),(1,1,1))
+        for ms,ambiguous in [(-1,0),(-0.2,1),(0,0)]:
+            row["ms"]=ms
+            result=window(dict(attempts=[row],victim="first"),"fault","deposit",80)
+            self.assertEqual((result["ambiguous"],result["wrong_side"]),(ambiguous,int(ms<0)))
 
     def test_all_arms(self):
         text=Path("deploy/fineract/haproxy.cfg").read_text()+"\n  http-response set-header X-Study-Replica %[srv_name]\n"
