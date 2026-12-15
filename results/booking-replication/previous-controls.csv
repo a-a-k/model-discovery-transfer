@@ -1,0 +1,5 @@
+phase,arm,previous_control_lost,deadline_before_command,deadline_overlapping_command,response_after_command
+early,bounded,2,0,2,2
+early,stock,1,0,1,1
+late,stock,16,8,8,8
+late,bounded,0,0,0,0

@@ -1,0 +1,5 @@
+phase,arm,observed_pairs,bookings_per_window,searches_per_window,pre_lost,post_lost,excess,search_lost,extra_search_losses,no_ack_order,extra_no_ack_order,new_match,pool_wait,after_n,after_lost,after_wait_timeout_order
+early,stock,5,575,2300,0,347,347,13,13,314,314,209,299,409,247,247
+early,bounded,5,575,2300,0,42,42,13,12,7,7,0,0,406,0,0
+late,stock,5,575,2300,0,467,467,13,13,419,419,418,400,55,52,52
+late,bounded,5,575,2300,0,53,53,14,14,21,21,0,5,55,0,0

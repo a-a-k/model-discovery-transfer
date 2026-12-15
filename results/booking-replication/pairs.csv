@@ -1,0 +1,13 @@
+phase,pair,complete,comparable,stock_pre,bounded_pre,stock_fault,bounded_fault,stock_excess,bounded_excess,reduction,win,stock_wait,bounded_wait,stock_unconfirmed,bounded_unconfirmed,security_gap_ms
+early,1,True,True,0,0,109,7,109,7,102,True,100,0,105,0,50.185
+early,2,True,True,0,0,10,10,10,10,0,False,0,0,0,3,72.42
+early,3,False,False,,,,,,,,,,,,,
+early,4,True,True,0,0,12,7,12,7,5,True,0,0,0,0,3.667
+early,5,True,True,0,0,108,7,108,7,101,True,99,0,104,0,5.556
+early,6,True,True,0,0,108,11,108,11,97,True,100,0,105,4,74.987
+late,1,True,True,0,0,108,9,108,9,99,True,100,2,105,5,37.079
+late,2,True,True,0,0,108,10,108,10,98,True,100,0,105,3,56.833
+late,3,True,True,0,0,37,11,37,11,26,True,4,0,3,5,48.572
+late,4,True,True,0,0,107,11,107,11,96,True,98,3,103,4,38.302
+late,5,False,False,,,,,,,,,,,,,
+late,6,True,True,0,0,107,12,107,12,95,True,98,0,103,4,17.454

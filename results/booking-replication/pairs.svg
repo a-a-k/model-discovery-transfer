@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 664" width="960" height="664" role="img">
+<title>Additional failed or late bookings per 115 attempts by deployment pair</title>
+<rect width="960" height="664" fill="#fff"/>
+<g font-family="DejaVu Sans,Arial,sans-serif" fill="#152a45">
+<text x="28" y="35" font-weight="700" font-size="23" fill="#152a45" text-anchor="start">Additional failed or late bookings per 115 attempts</text>
+<text x="28" y="61" font-weight="400" font-size="15" fill="#152a45" text-anchor="start">Losses after one Order withdrawal minus losses in the intact window. Lower is better.</text>
+<circle cx="34" cy="90" r="6" fill="#973d21"/>
+<text x="49" y="95" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">Original settings</text>
+<rect x="223" y="85" width="10" height="10" fill="#1265a2"/>
+<text x="244" y="95" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">2 s connect timeout</text>
+<text x="470" y="95" font-weight="400" font-size="14" fill="#495b72" text-anchor="start">Each row compares two fresh deployments.</text>
+<text x="28" y="130" font-weight="700" font-size="16" fill="#152a45" text-anchor="start">Early refresh</text>
+<text x="699" y="130" font-weight="700" font-size="13" fill="#152a45" text-anchor="middle">Original</text>
+<text x="785" y="130" font-weight="700" font-size="13" fill="#152a45" text-anchor="middle">2 s limit</text>
+<text x="882" y="130" font-weight="700" font-size="13" fill="#152a45" text-anchor="middle">Checks</text>
+<path d="M170.0 140 v180" stroke="#dce5ee"/>
+<text x="170.0" y="337" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">-25</text>
+<path d="M253.9 140 v180" stroke="#68809b"/>
+<text x="253.9" y="337" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">0</text>
+<path d="M337.9 140 v180" stroke="#dce5ee"/>
+<text x="337.9" y="337" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">25</text>
+<path d="M421.8 140 v180" stroke="#dce5ee"/>
+<text x="421.8" y="337" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">50</text>
+<path d="M505.7 140 v180" stroke="#dce5ee"/>
+<text x="505.7" y="337" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">75</text>
+<path d="M589.6 140 v180" stroke="#dce5ee"/>
+<text x="589.6" y="337" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">100</text>
+<path d="M640.0 140 v180" stroke="#dce5ee"/>
+<text x="640.0" y="337" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">115</text>
+<text x="28" y="159" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">Pair 1</text>
+<path d="M619.9 154 H277.4" stroke="#99b2c7" stroke-width="3"/>
+<circle cx="619.9" cy="154" r="6" fill="#973d21"/>
+<text x="699" y="159" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">109</text>
+<rect x="272.4" y="149" width="10" height="10" fill="#1265a2"/>
+<text x="785" y="159" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">7</text>
+<text x="882" y="159" font-weight="400" font-size="13" fill="#425872" text-anchor="middle">Pass</text>
+<text x="28" y="189" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">Pair 2</text>
+<path d="M287.5 184 H287.5" stroke="#99b2c7" stroke-width="3"/>
+<circle cx="287.5" cy="179" r="6" fill="#973d21"/>
+<text x="699" y="189" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">10</text>
+<rect x="282.5" y="184" width="10" height="10" fill="#1265a2"/>
+<text x="785" y="189" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">10</text>
+<text x="882" y="189" font-weight="400" font-size="13" fill="#425872" text-anchor="middle">Pass</text>
+<text x="28" y="219" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">Pair 3</text>
+<text x="175" y="219" font-weight="400" font-size="14" fill="#78401b" text-anchor="start">Incomplete deployment pair</text>
+<text x="28" y="249" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">Pair 4</text>
+<path d="M294.2 244 H277.4" stroke="#99b2c7" stroke-width="3"/>
+<circle cx="294.2" cy="244" r="6" fill="#973d21"/>
+<text x="699" y="249" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">12</text>
+<rect x="272.4" y="239" width="10" height="10" fill="#1265a2"/>
+<text x="785" y="249" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">7</text>
+<text x="882" y="249" font-weight="400" font-size="13" fill="#425872" text-anchor="middle">Pass</text>
+<text x="28" y="279" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">Pair 5</text>
+<path d="M616.5 274 H277.4" stroke="#99b2c7" stroke-width="3"/>
+<circle cx="616.5" cy="274" r="6" fill="#973d21"/>
+<text x="699" y="279" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">108</text>
+<rect x="272.4" y="269" width="10" height="10" fill="#1265a2"/>
+<text x="785" y="279" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">7</text>
+<text x="882" y="279" font-weight="400" font-size="13" fill="#425872" text-anchor="middle">Pass</text>
+<text x="28" y="309" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">Pair 6</text>
+<path d="M616.5 304 H290.9" stroke="#99b2c7" stroke-width="3"/>
+<circle cx="616.5" cy="304" r="6" fill="#973d21"/>
+<text x="699" y="309" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">108</text>
+<rect x="285.9" y="299" width="10" height="10" fill="#1265a2"/>
+<text x="785" y="309" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">11</text>
+<text x="882" y="309" font-weight="400" font-size="13" fill="#425872" text-anchor="middle">Pass</text>
+<text x="28" y="374" font-weight="700" font-size="16" fill="#152a45" text-anchor="start">Late refresh</text>
+<text x="699" y="374" font-weight="700" font-size="13" fill="#152a45" text-anchor="middle">Original</text>
+<text x="785" y="374" font-weight="700" font-size="13" fill="#152a45" text-anchor="middle">2 s limit</text>
+<text x="882" y="374" font-weight="700" font-size="13" fill="#152a45" text-anchor="middle">Checks</text>
+<path d="M170.0 384 v180" stroke="#dce5ee"/>
+<text x="170.0" y="581" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">-25</text>
+<path d="M253.9 384 v180" stroke="#68809b"/>
+<text x="253.9" y="581" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">0</text>
+<path d="M337.9 384 v180" stroke="#dce5ee"/>
+<text x="337.9" y="581" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">25</text>
+<path d="M421.8 384 v180" stroke="#dce5ee"/>
+<text x="421.8" y="581" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">50</text>
+<path d="M505.7 384 v180" stroke="#dce5ee"/>
+<text x="505.7" y="581" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">75</text>
+<path d="M589.6 384 v180" stroke="#dce5ee"/>
+<text x="589.6" y="581" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">100</text>
+<path d="M640.0 384 v180" stroke="#dce5ee"/>
+<text x="640.0" y="581" font-weight="400" font-size="12" fill="#465970" text-anchor="middle">115</text>
+<text x="28" y="403" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">Pair 1</text>
+<path d="M616.5 398 H284.1" stroke="#99b2c7" stroke-width="3"/>
+<circle cx="616.5" cy="398" r="6" fill="#973d21"/>
+<text x="699" y="403" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">108</text>
+<rect x="279.1" y="393" width="10" height="10" fill="#1265a2"/>
+<text x="785" y="403" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">9</text>
+<text x="882" y="403" font-weight="400" font-size="13" fill="#425872" text-anchor="middle">Pass</text>
+<text x="28" y="433" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">Pair 2</text>
+<path d="M616.5 428 H287.5" stroke="#99b2c7" stroke-width="3"/>
+<circle cx="616.5" cy="428" r="6" fill="#973d21"/>
+<text x="699" y="433" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">108</text>
+<rect x="282.5" y="423" width="10" height="10" fill="#1265a2"/>
+<text x="785" y="433" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">10</text>
+<text x="882" y="433" font-weight="400" font-size="13" fill="#425872" text-anchor="middle">Pass</text>
+<text x="28" y="463" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">Pair 3</text>
+<path d="M378.1 458 H290.9" stroke="#99b2c7" stroke-width="3"/>
+<circle cx="378.1" cy="458" r="6" fill="#973d21"/>
+<text x="699" y="463" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">37</text>
+<rect x="285.9" y="453" width="10" height="10" fill="#1265a2"/>
+<text x="785" y="463" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">11</text>
+<text x="882" y="463" font-weight="400" font-size="13" fill="#425872" text-anchor="middle">Pass</text>
+<text x="28" y="493" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">Pair 4</text>
+<path d="M613.1 488 H290.9" stroke="#99b2c7" stroke-width="3"/>
+<circle cx="613.1" cy="488" r="6" fill="#973d21"/>
+<text x="699" y="493" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">107</text>
+<rect x="285.9" y="483" width="10" height="10" fill="#1265a2"/>
+<text x="785" y="493" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">11</text>
+<text x="882" y="493" font-weight="400" font-size="13" fill="#425872" text-anchor="middle">Pass</text>
+<text x="28" y="523" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">Pair 5</text>
+<text x="175" y="523" font-weight="400" font-size="14" fill="#78401b" text-anchor="start">Incomplete deployment pair</text>
+<text x="28" y="553" font-weight="400" font-size="14" fill="#152a45" text-anchor="start">Pair 6</text>
+<path d="M613.1 548 H294.2" stroke="#99b2c7" stroke-width="3"/>
+<circle cx="613.1" cy="548" r="6" fill="#973d21"/>
+<text x="699" y="553" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">107</text>
+<rect x="289.2" y="543" width="10" height="10" fill="#1265a2"/>
+<text x="785" y="553" font-weight="600" font-size="14" fill="#152a45" text-anchor="middle">12</text>
+<text x="882" y="553" font-weight="400" font-size="13" fill="#425872" text-anchor="middle">Pass</text>
+<text x="28" y="619" font-weight="400" font-size="13" fill="#152a45" text-anchor="start">Checks cover both controls, actual timing, stable clients and SQL integrity. Flagged pairs stay in the analysis.</text>
+<text x="28" y="643" font-weight="400" font-size="13" fill="#152a45" text-anchor="start">The phase decision also checks searches and orders without timely confirmation. See phases.csv.</text>
+</g></svg>
