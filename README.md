@@ -2,7 +2,7 @@
 
 ## Five-system replica withdrawal
 
-[Independent Train Ticket repeat](protocol/booking-repeat.md#results) · [Graph of all 12 pairs](results/booking-repeat/pairs.svg) · [Decisions by timing](results/booking-repeat/phases.csv)
+[Independent Train Ticket repeat](protocol/booking-repeat.md#results) · [Graph of all 12 pairs](results/booking-repeat/pairs.svg) · [Why early pair 2 differed](protocol/booking-repeat.md#why-the-early-result-missed-the-decision-rule) · [Decisions by timing](results/booking-repeat/phases.csv)
 
 All 24 fresh deployments reached measurement. With late address refresh, the two-second connection timeout reduced booking losses in six of six pairs, from 414 to 75 per 690 attempts overall. The adjusted one-sided p-value was 0.03125 and the full decision rule passed. With early refresh, losses fell from 451 to 57 per 690 but only five pairs improved. That phase did not meet the rule. This repeat assesses the application change with PBS held fixed.
 

@@ -1,0 +1,7 @@
+pair,both_lost,only_stock_lost,only_bounded_lost,neither_lost,reduction
+1,7,100,5,3,95
+2,3,6,9,97,-3
+3,6,5,1,103,4
+4,4,104,3,4,101
+5,4,105,3,3,102
+6,8,99,4,4,95
