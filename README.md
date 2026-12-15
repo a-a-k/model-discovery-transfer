@@ -2,6 +2,10 @@
 
 ## Five-system replica withdrawal
 
+[Train Ticket address refresh](protocol/booking-refresh.md#results) · [All 12 deployment pairs](results/booking-refresh/pairs.svg) · [Where the deadline expired](results/booking-refresh-audit/deadlines.csv)
+
+At fixed 191 ms connection timeouts, refreshing the Order list in Preserve every 2 seconds reduced selections of the removed replica in both timing groups. The change failed the booking criterion. Two deployments accounted for 221 late confirmations despite orders present in SQL. In 219 of these, the deadline passed between the return of security verification and the start of order creation. One additional deployment failed during preparation. The experiment does not establish the cause of the slowdown or a PBS advantage.
+
 [Client-specific timeout study](protocol/booking-factor.md#results) · [All 48 deployments](results/booking-factor/factor.svg) · [Residual failure audit](protocol/booking-factor.md#residual-failures-with-both-settings-at-191-ms)
 
 With 191 ms connect timeouts in both Train Ticket clients, none of the withdrawal bookings timed out at the user or left an order without timely confirmation. Eighteen of 690 early bookings and 24 of 690 late bookings still failed. In 41 of these 42 cases the creation call targeted the removed replica. The primary comparison against 2,000 ms passed all criteria only with late refresh. One early reference deployment already had substantial losses before withdrawal.
