@@ -2,6 +2,10 @@
 
 ## Five-system replica withdrawal
 
+[Client-specific timeout study](protocol/booking-factor.md#results) · [All 48 deployments](results/booking-factor/factor.svg) · [Residual failure audit](protocol/booking-factor.md#residual-failures-with-both-settings-at-191-ms)
+
+With 191 ms connect timeouts in both Train Ticket clients, none of the withdrawal bookings timed out at the user or left an order without timely confirmation. Eighteen of 690 early bookings and 24 of 690 late bookings still failed. In 41 of these 42 cases the creation call targeted the removed replica. The primary comparison against 2,000 ms passed all criteria only with late refresh. One early reference deployment already had substantial losses before withdrawal.
+
 [Independent Train Ticket repeat](protocol/booking-repeat.md#results) · [Graph of all 12 pairs](results/booking-repeat/pairs.svg) · [Why early pair 2 differed](protocol/booking-repeat.md#why-the-early-result-missed-the-decision-rule) · [Decisions by timing](results/booking-repeat/phases.csv)
 
 All 24 fresh deployments reached measurement. With late address refresh, the two-second connection timeout reduced booking losses in six of six pairs, from 414 to 75 per 690 attempts overall. The adjusted one-sided p-value was 0.03125 and the full decision rule passed. With early refresh, losses fell from 451 to 57 per 690 but only five pairs improved. That phase did not meet the rule. This repeat assesses the application change with PBS held fixed.
