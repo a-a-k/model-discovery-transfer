@@ -187,17 +187,26 @@ def observed(phase,pairs,deployments):
 
 def main():
     require_actions()
-    tables,summaries=collect(RUN,REV,product(PHASE,PAIRS,"ab"),OUT)
-    tables["pairs"]=[match(p,i,summaries) for p,i in product(PHASE,PAIRS)]
-    tables["phases"]=[phase_result(p,tables["pairs"],summaries) for p in PHASE]
-    tables["observed"]=[row for phase in PHASE for row in observed(phase,tables["pairs"],summaries)]
-    tables["previous-controls"]=list(previous_controls())
+    import sys
+    followup=sys.argv[1:]==["--setup-followup"]
+    if followup:
+        keys=[("early","3"),("late","5")]
+        tables,summaries=collect("49515400632","0d9d23c41a580a8200c276a8ca53877c2ce9db19",
+                                 [(p,i,l) for p,i in keys for l in "ab"],OUT)
+        tables["pairs"]=[match(p,i,summaries) for p,i in keys]
+    else:
+        tables,summaries=collect(RUN,REV,product(PHASE,PAIRS,"ab"),OUT)
+        tables["pairs"]=[match(p,i,summaries) for p,i in product(PHASE,PAIRS)]
+        tables["phases"]=[phase_result(p,tables["pairs"],summaries) for p in PHASE]
+        tables["observed"]=[row for phase in PHASE for row in observed(phase,tables["pairs"],summaries)]
+        tables["previous-controls"]=list(previous_controls())
     for key,rows in tables.items():
         if rows:
             export(key+".csv",rows)
         if key in ("phases","pairs","previous-controls","observed"):
             print((OUT/(key+".csv")).read_text())
-    (OUT/"pairs.svg").write_text(render(tables["pairs"]))
+    if not followup:
+        (OUT/"pairs.svg").write_text(render(tables["pairs"]))
     (OUT/"SHA256SUMS").write_text("".join(f"{sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
                                            for p in sorted(OUT.iterdir()) if p.is_file()))
 
