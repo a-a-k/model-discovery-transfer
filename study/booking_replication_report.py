@@ -21,6 +21,8 @@ from .live import require_actions
 
 RUN="49510823070"
 REV="a753beaa549ba2299b6fb036df1158c580eedd7e"
+REPEAT="49524184922"
+REPEAT_REV="cb840659987b6b4a093796e08aa5bd16558ce17b"
 PAIRS=tuple("123456")
 ARMS=("stock","bounded")
 
@@ -131,6 +133,25 @@ def previous_controls():
                    response_after_command=sum(r["start_ms"]+r["elapsed"]>0 for r in lost))
 
 
+def setup_summary(records,complete):
+    expected={"warm-1":115,"warm-2":115,"control":115,"fault":115,"transition":8,"startup-1":1}
+    counts={r["block"]:r["prepared"] for r in records}
+    if complete and (any(counts.get(k)!=n for k,n in expected.items()) or
+                     any(r["requested"]!=r["prepared"] for r in records)):
+        raise ValueError("Incomplete passenger setup on a measured runner")
+    incidents=[]
+    for r in records:
+        if r["mode"]!="serial" or len({e["index"] for e in r["incidents"]})!=len(r["incidents"]):
+            raise ValueError("Unexpected contact generation")
+        for event in r["incidents"]:
+            if complete and event["replacement"]!="ready":
+                raise ValueError("Missing replacement passenger")
+            incidents.append(dict(block=r["block"],**event))
+    return dict(prepared=sum(counts.values()),replacements=len(incidents),
+                prepare_seconds=round(sum(r.get("seconds",0) for r in records),3),
+                events=json.dumps(incidents,sort_keys=True))
+
+
 def collect(run,revision,cells,out):
     folder=Path("inputs")/run
     out.mkdir(parents=True,exist_ok=True)
@@ -149,6 +170,13 @@ def collect(run,revision,cells,out):
         seconds=(datetime.fromisoformat(job["completed_at"])-datetime.fromisoformat(job["started_at"])).total_seconds()
         durations.append(dict(**ident,id=job["id"],status=job["conclusion"],runner_seconds=seconds))
         path=folder/name/"clients.json"
+        if run==REPEAT:
+            records=[json.loads(f.read_bytes()) for f in sorted(path.parent.glob("setup-*.json"))]
+            summary=setup_summary(records,job["conclusion"]=="success")
+            tables.setdefault("preparation",[]).append(dict(**ident,**summary))
+            tables.setdefault("preparation-blocks",[]).extend(
+                dict(**ident,**{k:v for k,v in r.items() if k!="incidents"},
+                     incidents=json.dumps(r["incidents"],sort_keys=True)) for r in records)
         if job["conclusion"]!="success":
             print("Incomplete",name,job["conclusion"])
             if path.exists():
@@ -188,18 +216,27 @@ def observed(phase,pairs,deployments):
 def main():
     require_actions()
     import sys
+    if sys.argv[1:] not in ([],["--setup-followup"],["--independent"]):
+        raise ValueError("Unknown booking series")
     followup=sys.argv[1:]==["--setup-followup"]
+    repeat=sys.argv[1:]==["--independent"]
     if followup:
         keys=[("early","3"),("late","5")]
         tables,summaries=collect("49515400632","0d9d23c41a580a8200c276a8ca53877c2ce9db19",
                                  [(p,i,l) for p,i in keys for l in "ab"],OUT)
         tables["pairs"]=[match(p,i,summaries) for p,i in keys]
     else:
-        tables,summaries=collect(RUN,REV,product(PHASE,PAIRS,"ab"),OUT)
+        run,revision=(REPEAT,REPEAT_REV) if repeat else (RUN,REV)
+        tables,summaries=collect(run,revision,product(PHASE,PAIRS,"ab"),OUT)
         tables["pairs"]=[match(p,i,summaries) for p,i in product(PHASE,PAIRS)]
         tables["phases"]=[phase_result(p,tables["pairs"],summaries) for p in PHASE]
         tables["observed"]=[row for phase in PHASE for row in observed(phase,tables["pairs"],summaries)]
-        tables["previous-controls"]=list(previous_controls())
+        if repeat:
+            total=sum(r["runner_seconds"] for r in tables["job-durations"])
+            print("Total deployment runner seconds",total)
+            print("Passenger replacement attempts",sum(r["replacements"] for r in tables["preparation"]))
+        else:
+            tables["previous-controls"]=list(previous_controls())
     for key,rows in tables.items():
         if rows:
             export(key+".csv",rows)

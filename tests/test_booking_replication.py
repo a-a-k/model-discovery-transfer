@@ -67,3 +67,17 @@ class Replication(unittest.TestCase):
         self.assertEqual([r["bookings_per_window"] for r in rows],[575,575])
         self.assertEqual(rows[1]["excess"],50)
         self.assertIsNone(rows[0]["after_n"])
+
+    def test_repeat_setup(self):
+        from study.booking_replication_report import setup_summary
+        rows=[dict(mode="serial",block=k,requested=n,prepared=n,incidents=[],seconds=1) for k,n in
+              (("startup-1",1),("warm-1",115),("warm-2",115),("control",115),("transition",8),("fault",115))]
+        rows[2]["incidents"]=[{"index":14,"replacement":"ready"}]
+        result=setup_summary(rows,True)
+        self.assertEqual((result["prepared"],result["replacements"]),(469,1))
+        self.assertEqual(setup_summary(rows[:2],False)["prepared"],116)
+        with self.assertRaises(ValueError):
+            setup_summary(rows[:2],True)
+        rows[2]["incidents"][0]["replacement"]="incomplete"
+        with self.assertRaises(ValueError):
+            setup_summary(rows,True)
