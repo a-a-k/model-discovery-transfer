@@ -1,0 +1,41 @@
+name: Fineract probe timing
+on:
+  push:
+    branches: [study/five-system-failover]
+permissions: {contents: read}
+jobs:
+  probe:
+    if: startsWith(github.event.head_commit.message, 'Compare Fineract probe budgets')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 24
+      matrix:
+        profile: [regular, deadline]
+        pair: [1, 2, 3, 4, 5, 6]
+        lane: [a, b]
+    env:
+      PROFILE: ${{ matrix.profile }}
+      PAIR: ${{ matrix.pair }}
+      LANE: ${{ matrix.lane }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.13'}
+      - run: |
+          python -m pip install -q pyyaml==6.0.2 requests==2.32.3
+          python -B -m unittest discover -s tests -p 'test_bank_probe*.py'
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: .run/fineract.tar.gz
+          key: fineract-official-1.16.1-85fdb4b1
+      - name: Measure paired bank withdrawal
+        run: python -u -m study.bank_probe "$PROFILE"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: probe-${{ matrix.profile }}-${{ matrix.pair }}-${{ matrix.lane }}
+          path: publication/
+          if-no-files-found: warn
