@@ -43,7 +43,7 @@ jobs:
           source scripts/common.sh
           python -m pip install -q pyyaml==6.0.2 requests==2.32.3
           command -v tcpdump || (sudo apt-get update -qq && sudo apt-get install -y tcpdump)
-          python -B -m unittest discover -s tests -p test_booking_check.py
+          python -B -m unittest discover -s tests -p 'test_booking*.py'
           arm=$(python -c 'import os; from study.booking_investigation import assignment; print(assignment(os.environ["GITHUB_RUN_ID"],os.environ["PHASE"],os.environ["LANE"]))')
           echo "BOOKING_ARM=$arm" >> "$GITHUB_ENV"
           checkout_subject train_ticket .run/train-ticket
@@ -87,6 +87,7 @@ jobs:
       matrix: ${{ fromJSON(startsWith(github.event.head_commit.message, 'Recover missing booking setup') && '{"include":[{"pair":3,"phase":"early","lane":"a"},{"pair":3,"phase":"early","lane":"b"},{"pair":5,"phase":"late","lane":"a"},{"pair":5,"phase":"late","lane":"b"}]}' || '{"pair":[1,2,3,4,5,6],"phase":["early","late"],"lane":["a","b"]}') }}
     env:
       BOOKING_PAIR: ${{ matrix.pair }}
+      BOOKING_FIXTURES: ${{ startsWith(github.event.head_commit.message, 'Replicate Train Ticket booking independently') && 'serial' || 'original' }}
       PHASE: ${{ matrix.phase }}
       LANE: ${{ matrix.lane }}
       BOOKING_INVESTIGATION: 'yes'
@@ -101,7 +102,7 @@ jobs:
           source scripts/common.sh
           python -m pip install -q pyyaml==6.0.2 requests==2.32.3
           command -v tcpdump || (sudo apt-get update -qq && sudo apt-get install -y tcpdump)
-          python -B -m unittest discover -s tests -p test_booking_check.py
+          python -B -m unittest discover -s tests -p 'test_booking*.py'
           arm=$(python -c 'import os; from study.booking_investigation import assignment; print(assignment(os.environ["GITHUB_RUN_ID"],os.environ["PHASE"],os.environ["LANE"],os.environ["BOOKING_PAIR"]))')
           echo "BOOKING_ARM=$arm" >> "$GITHUB_ENV"
           checkout_subject train_ticket .run/train-ticket

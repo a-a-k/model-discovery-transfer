@@ -75,6 +75,9 @@ class Load:
                 raise TimeoutError("Fixture preparation exhausted its time budget")
             options = {"deposit_account": accounts[i]} if i in accounts else {}
             return self.fixtures.item(op,f"{self.namespace}/{block}/{i}",travel_date,customers.get(i),**options)
+        if self.system=="train-ticket" and os.getenv("BOOKING_FIXTURES")=="serial":
+            from .booking_setup import prepare_contacts
+            return prepare_contacts(self.fixtures,block,ops,build,travel_date,customers)
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
             return list(pool.map(build,enumerate(ops)))
 

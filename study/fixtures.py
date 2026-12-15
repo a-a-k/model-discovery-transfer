@@ -20,8 +20,16 @@ def key(text):
     return uuid.uuid5(uuid.NAMESPACE_URL, "transfer-study/" + text).hex
 
 
+class ContactServerError(RuntimeError):
+    def __init__(self,status):
+        self.status=status
+        super().__init__(f"Passenger contact HTTP {status}")
+
+
 def request(method, path, headers, body=None):
     res = requests.request(method, BASE + path, headers=headers, json=body, timeout=24)
+    if path=="/api/v1/contactservice/contacts" and 500<=res.status_code<600:
+        raise ContactServerError(res.status_code)
     if not res.ok:
         try:
             details = res.json()
