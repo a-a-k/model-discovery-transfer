@@ -125,6 +125,7 @@ def main():
     (OUT/"pairs.svg").write_text(render(pairs,refresh=True))
     tables["phases"]=[]
     tables["settings"]=[]
+    tables["paired-settings"]=[]
     tables["previous"]=aggregate(historical(),("phase","origin","period"))
     tables["windows"]=aggregate(tables.get("timing",[]),("phase","arm","origin","period"))
     for phase in PHASE:
@@ -137,6 +138,12 @@ def main():
                           "no_ack_order","extra_no_ack_order","withdrawn","unknown_target","list_reads"):
                 total[field]=sum(r[field] for r in rows) if rows else None
             tables["settings"].append(total)
+            matched=[data[phase,r["pair"],arm] for r in pairs if r["phase"]==phase and r["complete"]]
+            paired=dict(phase=phase,arm=arm,refresh_ms=MS[arm],deployments=len(matched),
+                        valid=sum(r["checks_ok"] for r in matched),n_per_window=115*len(matched))
+            for key in total.keys()-paired.keys():
+                paired[key]=sum(r[key] for r in matched) if matched else None
+            tables["paired-settings"].append({k:paired[k] for k in total})
             result[arm+"_withdrawn"]=total["withdrawn"]
         result["mechanism_supported"]=bool(result["strict_result"] and
             result["bounded_withdrawn"]<result["stock_withdrawn"])
@@ -144,7 +151,7 @@ def main():
     for name,rows in tables.items():
         if rows:
             export(name+".csv",rows)
-            if name in ("phases","pairs","settings","windows","previous"):
+            if name in ("phases","pairs","settings","paired-settings","windows","previous"):
                 print((OUT/(name+".csv")).read_text())
     print("Deployment seconds",sum(j["runner_seconds"] for j in tables["job-durations"]))
     (OUT/"SHA256SUMS").write_text("".join(f"{sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
