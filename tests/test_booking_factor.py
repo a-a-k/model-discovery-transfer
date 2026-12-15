@@ -16,3 +16,20 @@ class Factor(unittest.TestCase):
         rows=[dict(ack=True,match=True,elapsed=t,stages=stages,block="control") for t in (300,1899)]
         r=budget(rows+[dict(block="fault",elapsed=2000)])
         self.assertEqual((r["short_ms"],r["controls"],r["within_budget"]),(91,2,1))
+
+    def test_client_target(self):
+        from collections import defaultdict
+        from unittest.mock import patch
+        from study.booking_investigation import Trial,token,Probe
+        obj=object.__new__(Trial)
+        obj.factor=True
+        obj.addresses={"example.invalid":"c"}
+        obj.events=defaultdict(list)
+        obj.limit_log=defaultdict(set)
+        def consume(args,fn):
+            fn("BOOK_EVENT 99 "+token("customer")+" lookup target_"+token("example.invalid"))
+            fn("BOOK_LIMIT 191")
+        with patch.object(Probe,"follow",side_effect=consume):
+            obj.follow(["logs","deployment/ts-security-service"],None)
+        self.assertEqual(obj.events[token("customer")],[(99,"lookup","target_c")])
+        self.assertEqual(obj.limit_log["ts-security-service"],{191})

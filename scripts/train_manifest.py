@@ -93,7 +93,8 @@ def applications(footprint, order_replicas=2):
                 entry["value"] += " -Xms40m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
         if os.environ.get("BOOKING_INVESTIGATION")=="yes" and name in ("ts-security-service","ts-preserve-service"):
             arm=os.environ["BOOKING_ARM"]
-            if arm not in ("stock","bounded"):
+            variants=("neither","security","preserve","both") if os.getenv("BOOKING_FACTOR")=="yes" else ("stock","bounded")
+            if arm not in variants:
                 raise ValueError("Unknown booking client")
             base=Path(".run/booking")
             build=json.loads((base/"build.json").read_text())[name]

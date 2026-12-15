@@ -9,6 +9,7 @@ import random
 import re
 import time
 
+from .booking_factor import assign,limits
 from .client_diagnosis import Probe, OUT
 from .combined_faults import KUBE,invoke
 from .five_capture import modern
@@ -18,7 +19,7 @@ from .live import read_client_events,require_actions,save
 PHASE={"early":5.424,"late":24.189}
 PERIOD=30
 WINDOW=29
-TAG=re.compile(r"BOOK_EVENT (\d+) ([a-zA-Z0-9_-]{16}) (lookup|create|verify) ([A-Za-z0-9_]+)")
+TAG=re.compile(r"BOOK_EVENT (\d+) ([a-zA-Z0-9_-]{16}) (lookup|create|verify) ([A-Za-z0-9_-]+)")
 
 
 def token(user):
@@ -73,7 +74,11 @@ class Trial(Probe):
             self.guard_count=40
             self.report["pair"]=self.pair
         self.lead=WINDOW*(1+self.guard_count/575)
-        if self.arm!=assignment(os.environ["GITHUB_RUN_ID"],self.phase,os.environ["LANE"],self.pair):
+        self.factor=os.environ.get("BOOKING_FACTOR")=="yes"
+        self.limit_log=defaultdict(set)
+        run,lane=os.environ["GITHUB_RUN_ID"],os.environ["LANE"]
+        expected=assign(run,self.phase,self.pair,lane) if self.factor else assignment(run,self.phase,lane,self.pair)
+        if self.arm!=expected:
             raise ValueError("Incorrect assignment")
         self.events=defaultdict(list)
         self.factory={}
@@ -84,12 +89,17 @@ class Trial(Probe):
         if "logs" not in args:
             return super().follow(args,consume)
         svc=next(s for s in args if s.startswith("deployment/")).split("/")[1]
+        destinations={token(ip):slot for ip,slot in self.addresses.items()} if self.factor else {}
         def collect(line):
             if "BOOK_EVENT" in line:
                 match=TAG.search(line)
                 if match:
                     ms,tag,stage,event=match.groups()
+                    if event.startswith("target_"):
+                        event="target_"+destinations.get(event[7:],"unknown")
                     self.events[tag].append((int(ms),stage,event))
+            elif "BOOK_LIMIT " in line:
+                self.limit_log[svc].add(int(line.split("BOOK_LIMIT ")[1].split()[0]))
             elif "BOOK_FACTORY" in line:
                 self.factory[svc]=line.strip().split()[-1]
             else:
@@ -103,6 +113,12 @@ class Trial(Probe):
             if c["image"]!=self.report["build"][service]["image"] or not any(
                     e["name"]=="BOOKING_STUDY_ARM" and e["value"]==self.arm for e in c["env"]):
                 raise ValueError("Deployment mismatch")
+        if self.factor:
+            budget=json.loads(Path("publication/budget.json").read_bytes())
+            settings=limits(self.arm,budget["short_ms"])
+            if settings!={k:v["connect_ms"] for k,v in self.report["build"].items()}:
+                raise ValueError("Deployed budget mismatch")
+            self.report.update(budget=budget,settings=settings)
         times=self.lists["ts-security-service"]
         limit=time.monotonic()+PERIOD+2
         while not times and time.monotonic()<limit:
@@ -132,6 +148,9 @@ class Trial(Probe):
         final=load.fixtures.audit(offered)
         self.report["audit_lag_s"]=time.time()-block["ended_at"]
         self.report["factory"]=self.factory
+        if self.factor:
+            self.report["observer_limits"]={k:sorted(v) for k,v in self.limit_log.items()}
+            print("LIMITS",self.report["observer_limits"])
         data=[]
         seen=set()
         for r in offered:
