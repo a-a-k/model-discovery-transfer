@@ -1,4 +1,5 @@
 """Four deployments per block. Only the two diagonal settings are confirmatory."""
+from collections import Counter
 from hashlib import sha256
 from itertools import product
 import json
@@ -52,6 +53,29 @@ def diagnose(records):
                 create_to_removed=create_victim,either_to_removed=either)
 
 
+def at_deadline(r):
+    """Last recorded milestone for an external timeout, without assigning causality."""
+    def times(k,kind):
+        return [t for t,stage,event in r["stages"] if k==stage and
+                (event=="begin" if kind=="begin" else event=="response" or event.startswith("error_"))]
+    milestones=[times(k,kind) for k in ("verify","create") for kind in ("begin","end")]
+    if any(len(events)!=1 for events in milestones):
+        return "unclear"
+    values=[events[0] for events in milestones]
+    if sorted(values)!=values:
+        return "unclear"
+    for t,label in zip(values,("before_verify","in_verify","between_calls","in_create")):
+        if t>2000:
+            return label
+    return "after_create"
+
+
+def deadline_counts(records):
+    counts=Counter(at_deadline(r) for r in records if r["timeout"])
+    labels=("before_verify","in_verify","between_calls","in_create","after_create","unclear")
+    return dict(timeouts=sum(counts.values()),**{k:counts[k] for k in labels})
+
+
 def annotate(doc,ident,summary,tables,budget):
     expected=limits(ident["arm"],budget["short_ms"])
     built={k:v["connect_ms"] for k,v in doc["build"].items()}
@@ -62,6 +86,7 @@ def annotate(doc,ident,summary,tables,budget):
                    preserve_limit_ms=expected["ts-preserve-service"],observer_confirmed=observed)
     for window,records,_ in periods(doc):
         info=diagnose(records)
+        tables.setdefault("deadlines",[]).append(dict(**ident,window=window,**deadline_counts(records)))
         tables.setdefault("routes",[]).append(dict(**ident,window=window,**info))
         if window=="fault":
             if info["lost"]!=summary["post_lost"] or info["unconfirmed"]!=summary["no_ack_order"]:

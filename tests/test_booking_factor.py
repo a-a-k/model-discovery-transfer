@@ -62,3 +62,11 @@ class Factor(unittest.TestCase):
         ElementTree.fromstring(chart)
         self.assertIn("5*",chart)
         self.assertIn("No measurement",chart)
+
+    def test_milestones(self):
+        from study.booking_factor_report import deadline_counts
+        def r(ms):
+            return dict(timeout=True,stages=[[10,"verify","begin"],[100,"verify","response"],
+                                             [ms,"create","begin"],[2300,"create","error_Timeout"]])
+        summary=deadline_counts([r(1800),r(2100),dict(timeout=True,stages=[]),dict(timeout=False)])
+        self.assertEqual([summary[k] for k in ("timeouts","in_create","between_calls","unclear")],[3,1,1,1])
