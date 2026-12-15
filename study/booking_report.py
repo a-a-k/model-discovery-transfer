@@ -58,10 +58,13 @@ def exclusion(d):
 
 def periods(doc):
     end=exclusion(doc)
-    for label in ("control","fault","after_exclusion"):
+    labels=["control","fault","after_exclusion"]
+    if "transition" in doc:
+        labels.append("transition")
+    for label in labels:
         if label=="after_exclusion" and end is None:
             continue
-        block="control" if label=="control" else "fault"
+        block="fault" if label=="after_exclusion" else label
         records=[r for r in doc["reservations"] if r["block"]==block
                  and (label!="after_exclusion" or r["start_ms"]>=end)]
         search=[r for r in doc[block]["rows"] if r["op"]=="search"

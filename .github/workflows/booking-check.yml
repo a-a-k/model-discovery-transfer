@@ -117,3 +117,24 @@ jobs:
           name: repeat-${{ matrix.pair }}-${{ matrix.phase }}-${{ matrix.lane }}
           path: publication/
           if-no-files-found: warn
+  replication-report:
+    if: startsWith(github.event.head_commit.message, 'Report Train Ticket replication')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions: {contents: read, actions: read}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.13'}
+      - run: |
+          python -m pip install -q pyyaml==6.0.2 requests==2.32.3
+          python -B -m unittest discover -s tests -p 'test_booking*.py'
+          python -u -m study.booking_replication_report
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: replication-summary
+          path: publication/
+          if-no-files-found: error

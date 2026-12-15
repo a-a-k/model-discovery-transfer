@@ -1,0 +1,57 @@
+import unittest
+
+from study.booking_replication_report import PAIRS, match, phase_result, sign_tail
+
+
+def dataset():
+    return {("early",i,arm):dict(security_ms=5400,checks_ok=True,pre_lost=1,
+        post_lost=n+1,excess=n,pool_wait=n,search_lost=3,extra_search_losses=2,
+        no_ack_order=n,extra_no_ack_order=n) for i in PAIRS for arm,n in (("stock",100),("bounded",10))}
+
+
+def check(d):
+    return phase_result("early",[match("early",i,d) for i in PAIRS],d)
+
+
+class Replication(unittest.TestCase):
+    def test_minimum(self):
+        self.assertEqual(sign_tail(6),1/64)
+        self.assertEqual(sign_tail(5),7/64)
+        results=check(dataset())
+        self.assertTrue(results["strict_result"])
+        self.assertEqual(results["median_reduction"],90)
+        self.assertEqual(results["adjusted_p"],2/64)
+
+    def test_no_substitution(self):
+        d=dataset()
+        d["early","4","bounded"]["checks_ok"]=False
+        self.assertFalse(check(d)["strict_result"])
+        self.assertEqual(check(d)["wins"],6)
+        del d["early","4","bounded"]
+        result=check(d)
+        self.assertIsNone(result["one_sided_p"])
+        self.assertFalse(result["strict_result"])
+        self.assertEqual(result["complete_pairs"],5)
+
+    def test_tie(self):
+        d=dataset()
+        d["early","1","bounded"]["excess"]=100
+        self.assertFalse(check(d)["strict_result"])
+        self.assertEqual(check(d)["wins"],5)
+
+    def test_phase_and_regression(self):
+        for key in ("security_ms","search_lost","extra_search_losses","no_ack_order","extra_no_ack_order"):
+            d=dataset()
+            d["early","1","bounded"][key]=10000
+            self.assertFalse(check(d)["strict_result"],key)
+
+    def test_figure_with_missing_pair_and_negative_delta(self):
+        from xml.etree import ElementTree
+        from study.booking_plot import render
+        d=dataset()
+        d["early","4","stock"]["excess"]=-40
+        rows=[match(phase,pair,d) for phase in ("early","late") for pair in PAIRS]
+        svg=render(rows)
+        ElementTree.fromstring(svg)
+        self.assertIn("-40",svg)
+        self.assertIn("Incomplete deployment pair",svg)
