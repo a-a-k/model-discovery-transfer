@@ -78,16 +78,13 @@ jobs:
           path: publication/
           if-no-files-found: error
   replicate:
-    if: startsWith(github.event.head_commit.message, 'Replicate Train Ticket booking')
+    if: startsWith(github.event.head_commit.message, 'Replicate Train Ticket booking') || startsWith(github.event.head_commit.message, 'Recover missing booking setup')
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:
       fail-fast: false
       max-parallel: 24
-      matrix:
-        pair: [1, 2, 3, 4, 5, 6]
-        phase: [early, late]
-        lane: [a, b]
+      matrix: ${{ fromJSON(startsWith(github.event.head_commit.message, 'Recover missing booking setup') && '{"include":[{"pair":3,"phase":"early","lane":"a"},{"pair":3,"phase":"early","lane":"b"},{"pair":5,"phase":"late","lane":"a"},{"pair":5,"phase":"late","lane":"b"}]}' || '{"pair":[1,2,3,4,5,6],"phase":["early","late"],"lane":["a","b"]}') }}
     env:
       BOOKING_PAIR: ${{ matrix.pair }}
       PHASE: ${{ matrix.phase }}
