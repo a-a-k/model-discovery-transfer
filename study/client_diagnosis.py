@@ -72,6 +72,8 @@ def summary(times,slot):
 
 
 class Probe(Continuous):
+    control_start_ms=-29000
+
     def __init__(self,seat,booking):
         super().__init__("train-ticket","regular","continuous-01/train-ticket")
         self.fast=[c for c in CLIENTS if (seat if c=="ts-seat-service" else booking)=="short"]
@@ -187,7 +189,7 @@ class Probe(Continuous):
             stale=[t for t,s,repeated in opened if t>=0 and s==self.slot and not repeated]
             retries=[t for t,s,repeated in opened if t>=0 and s==self.slot and repeated]
             item=dict(summary(times,self.slot),lists=times,connections=opened,
-                    control_opens=sum(-29000<=t<0 and not r for t,s,r in opened),
+                    control_opens=sum(self.control_start_ms<=t<self.control_start_ms+29000 and not r for t,s,r in opened),
                     opens_to_victim=len(stale),last_open_ms=max(stale,default=None),
                     retransmits=len(retries),last_retransmit_ms=max(retries,default=None))
             self.report["clients"][client]=item
@@ -196,7 +198,7 @@ class Probe(Continuous):
         audit={r["id"]:r["effect"] for r in json.loads((folder/"outcomes.json").read_text())}
         rows=[e for e in read_client_events(folder/"client.jsonl") if e["event"]=="finish"]
         for label,window in self.windows.items():
-            subset=[e for e in rows if (e["index"]<batch["offered"])==(label=="control")]
+            subset=[e for e in rows if self.stream_groups[e["id"]]==label]
             timed=[audit[e["id"]] for e in subset if e["op"]=="reserve" and e["timed_out"]]
             results={op:{str(w):count(window["rows"],op,w) for w in (2000,29000)} for op in ("search","reserve")}
             self.report[label]=dict(results=results,timeout_sql=dict(Counter(str(item) for item in timed)),

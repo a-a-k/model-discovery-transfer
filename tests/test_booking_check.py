@@ -41,3 +41,20 @@ class BookingTests(unittest.TestCase):
         doc["clients"]["x"]["lists"].append([4100,["a","b","c"]])
         self.assertIsNone(exclusion(doc))
         self.assertEqual(len(list(outcomes(doc))),2)
+
+    def test_replication_assignment(self):
+        for phase in PHASE:
+            for i in range(1,7):
+                self.assertEqual({assignment("417",phase,lane,str(i)) for lane in "ab"},{"stock","bounded"})
+            lead=29*615/575
+            start=scheduled_start(123.5,100,phase,lead)
+            self.assertAlmostEqual((start+lead+PHASE[phase]-100)/30,round((start+lead+PHASE[phase]-100)/30))
+
+    def test_protected_control(self):
+        from study.booking_investigation import timing_check
+        group={0:"control",1:"control",2:"transition",3:"fault"}
+        logs={i:dict(started_ms=t,id=i) for i,t in enumerate([1000,1001,2850,3001])}
+        result=timing_check(logs,group,3000)
+        self.assertEqual(result["control"]["crossings"],1)
+        self.assertEqual(result["transition"]["crossings"],0)
+        self.assertEqual(result["fault"]["crossings"],0)

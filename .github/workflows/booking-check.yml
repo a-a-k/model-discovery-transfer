@@ -77,3 +77,43 @@ jobs:
           name: booking-report
           path: publication/
           if-no-files-found: error
+  replicate:
+    if: startsWith(github.event.head_commit.message, 'Replicate Train Ticket booking')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 24
+      matrix:
+        pair: [1, 2, 3, 4, 5, 6]
+        phase: [early, late]
+        lane: [a, b]
+    env:
+      BOOKING_PAIR: ${{ matrix.pair }}
+      PHASE: ${{ matrix.phase }}
+      LANE: ${{ matrix.lane }}
+      BOOKING_INVESTIGATION: 'yes'
+      TT_READY_TIMEOUT: 42m
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.13'}
+      - name: Verify assignment and compile both arms
+        run: |
+          source scripts/common.sh
+          python -m pip install -q pyyaml==6.0.2 requests==2.32.3
+          command -v tcpdump || (sudo apt-get update -qq && sudo apt-get install -y tcpdump)
+          python -B -m unittest discover -s tests -p test_booking_check.py
+          arm=$(python -c 'import os; from study.booking_investigation import assignment; print(assignment(os.environ["GITHUB_RUN_ID"],os.environ["PHASE"],os.environ["LANE"],os.environ["BOOKING_PAIR"]))')
+          echo "BOOKING_ARM=$arm" >> "$GITHUB_ENV"
+          checkout_subject train_ticket .run/train-ticket
+          python repair/build.py
+      - name: Run matched withdrawal and reconcile delayed writes
+        run: python -u -m study.booking_investigation
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: repeat-${{ matrix.pair }}-${{ matrix.phase }}-${{ matrix.lane }}
+          path: publication/
+          if-no-files-found: warn

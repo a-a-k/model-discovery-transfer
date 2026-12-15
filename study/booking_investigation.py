@@ -25,15 +25,17 @@ def token(user):
     return base64.urlsafe_b64encode(sha256(user.encode()).digest()).decode()[:16]
 
 
-def assignment(run,phase,lane):
+def assignment(run,phase,lane,pair=""):
     if phase not in PHASE or lane not in ("a","b"):
         raise ValueError("Unknown deployment")
-    first=random.Random(str(run)+"/"+phase).choice(["a","b"])
+    if pair and str(pair) not in "1 2 3 4 5 6".split():
+        raise ValueError("Invalid pair number")
+    first=random.Random(str(run)+"/"+phase+("/"+str(pair) if pair else "")).choice(["a","b"])
     return "stock" if lane==first else "bounded"
 
 
-def scheduled_start(now,last,phase):
-    when=last+PERIOD-PHASE[phase]-WINDOW
+def scheduled_start(now,last,phase,lead=WINDOW):
+    when=last+PERIOD-PHASE[phase]-lead
     while when<now:
         when+=PERIOD
     return when
@@ -52,12 +54,26 @@ def analyze(records):
                        if event in ("connect","lease","read") or event.startswith("error_"))))
 
 
+def timing_check(logs,groups,command_ms):
+    by_group=defaultdict(list)
+    for e in logs.values():
+        by_group[groups[e["id"]]].append(e["started_ms"]-command_ms)
+    return {k:dict(n=len(v),first_ms=min(v),last_ms=max(v),crossings=sum(
+            t+2000>0 if k=="control" else t>=0 if k=="transition" else t<0 for t in v))
+            for k,v in by_group.items()}
+
+
 class Trial(Probe):
     def __init__(self):
         super().__init__("short","regular")
         self.phase=os.environ["PHASE"]
         self.arm=os.environ["BOOKING_ARM"]
-        if self.arm!=assignment(os.environ["GITHUB_RUN_ID"],self.phase,os.environ["LANE"]):
+        self.pair=os.getenv("BOOKING_PAIR","")
+        if self.pair:
+            self.guard_count=40
+            self.report["pair"]=self.pair
+        self.lead=WINDOW*(1+self.guard_count/575)
+        if self.arm!=assignment(os.environ["GITHUB_RUN_ID"],self.phase,os.environ["LANE"],self.pair):
             raise ValueError("Incorrect assignment")
         self.events=defaultdict(list)
         self.factory={}
@@ -94,7 +110,7 @@ class Trial(Probe):
         if not times:
             raise RuntimeError("Security schedule unavailable")
         now=time.time()
-        wait=scheduled_start(now,times[-1][0],self.phase)-now
+        wait=scheduled_start(now,times[-1][0],self.phase,self.lead)-now
         self.report["phase_wait_s"]=wait
         time.sleep(wait)
 
@@ -102,6 +118,11 @@ class Trial(Probe):
         folder=Path("evidence/blocks/stream")
         offered=json.loads((folder/"offered.json").read_text())
         logs={e["id"]:e for e in read_client_events(folder/"client.jsonl") if e["event"]=="finish"}
+        if self.pair:
+            times=timing_check(logs,self.stream_groups,1000*self.timing["command"])
+            self.report["actual_windows"]=times
+            self.control_start_ms=times["control"]["first_ms"]
+            print("STARTS",times)
         first=json.loads((folder/"audit.json").read_text())
         block=json.loads((folder/"block.json").read_text())
         # Look for delayed side effects beyond the ordinary SQL audit at +20 s.
@@ -123,18 +144,18 @@ class Trial(Probe):
             e=logs[r["id"]]
             item=final.get(r["id"],{})
             stages=sorted([ts-e["started_ms"],stage,ev] for ts,stage,ev in self.events[key])
-            data.append(dict(index=e["index"],block="control" if e["index"]<575 else "fault",
+            data.append(dict(index=e["index"],block=self.stream_groups[e["id"]],
                              start_ms=round(e["started_ms"]-1000*self.timing["command"],3),elapsed=e["elapsed_ms"],
                              status=e["status"],ack=e["ack"],timeout=e["timed_out"],stages=stages,
                              early_match=first.get(r["id"],{}).get("effect"),match=item.get("effect"),count=item.get("count")))
         self.report["reservations"]=data
         self.report["business"]={}
-        for label in ("control","fault"):
+        for label in self.windows:
             records=[r for r in data if r["block"]==label]
             result=analyze(records)
             self.report["business"][label]=result
             print("BUSINESS",label,json.dumps(result))
-        if len(data)!=230 or not self.events:
+        if len(data)!=230+self.guard_count//5 or not self.events:
             raise RuntimeError("Incomplete diagnostic")
         save(OUT,self.report)
 

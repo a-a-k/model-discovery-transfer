@@ -26,6 +26,7 @@ def balanced(operations,seed):
 
 class Continuous(Validation):
     alignment="command"
+    guard_count=0
     def __init__(self,system,profile,seed):
         super().__init__(system,profile,seed)
         self.seed=seed
@@ -124,17 +125,25 @@ class Continuous(Validation):
                 if not any(e["name"]=="JAVA_TOOL_OPTIONS" and "-Dribbon.ServerListRefreshInterval=2000" in
                            e["value"] for e in env):
                     raise ValueError("Missing requested property "+client)
-        # The local marker is outside the timed business operation and fires only at the midpoint.
+        # The marker precedes the first fault-window request. Only the booking
+        # replication inserts a separate cohort to protect control deadlines.
+        boundary=batch["offered"]+self.guard_count
         checked_replace(Path("study/load.js"),"  const start = Date.now();",
-                        """  if (i === fixtures.length / 2) {
+                        """  if (i === BOUNDARY) {
     if (http.post("http://127.0.0.1:18839/start",null).status !== 204) throw new Error('no command');
   }
-  const start = Date.now();""")
+  const start = Date.now();""".replace("BOUNDARY",str(boundary)))
         prepared={label:physical_contract(load,label,batch,i) for i,label in enumerate(("control","fault"),3)}
         buckets=defaultdict(deque)
         for r in prepared["fault"]:
             buckets[r["op"]].append(r)
         prepared["fault"]=[buckets[r["op"]].popleft() for r in prepared["control"]]
+        guard=[]
+        if self.guard_count:
+            if bank or self.guard_count%5:
+                raise ValueError("Expected full groups of five Train Ticket arrivals")
+            guard=physical_contract(load,"transition",dict(batch,offered=self.guard_count,writes=self.guard_count//5),5)
+            prepared["transition"]=guard
         inv=capture(self.system,3)
         index="abc".index(self.slot)+1
         victim=f"api{index}" if bank else f"ts-order-service#{index}"
@@ -153,8 +162,9 @@ class Continuous(Validation):
             worker.start()
             try:
                 self.before_stream()
-                rows=prepared["control"]+prepared["fault"]
-                raw=send_block(load,"stream",dict(batch,seconds=batch["seconds"]*2,offered=len(rows)),rows)
+                rows=prepared["control"]+guard+prepared["fault"]
+                duration=batch["seconds"]*len(rows)/batch["offered"] if guard else batch["seconds"]*2
+                raw=send_block(load,"stream",dict(batch,seconds=duration,offered=len(rows)),rows)
             finally:
                 server.shutdown()
                 worker.join()
@@ -164,7 +174,9 @@ class Continuous(Validation):
         audit={r["id"]:r["outcome"] for r in load.reconcile("stream")}
         events=read_client_events(Path("evidence/blocks/stream/client.jsonl"))
         first=min(e["started_ms"] for e in events)/1000
-        for label,t in (("control",first),("fault",self.timing["command"])):
+        self.stream_groups={r["id"]:label for label,group in prepared.items() for r in group}
+        for label in prepared:
+            t=first if label=="control" else self.timing["command"]
             ids={r["id"] for r in prepared[label]}
             observations=[dict(op=e["op"],ms=e["started_ms"]-round(1000*t) if label=="control" else e["started_ms"]-1000*t,ok=bool(e["ack"]),
                                late=bool(e["timed_out"]),audit=audit[e["id"]])
