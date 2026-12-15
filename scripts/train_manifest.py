@@ -106,6 +106,10 @@ def applications(footprint, order_replicas=2):
                 {"name":"study-application","hostPath":{"path":str(jar.resolve()),"type":"File"}})
             c.setdefault("volumeMounts",[]).append({"name":"study-application","mountPath":"/app/"+jar.name,"readOnly":True})
             c["env"].append({"name":"BOOKING_STUDY_ARM","value":arm})
+            if os.getenv("BOOKING_REFRESH")=="yes" and name=="ts-preserve-service" and os.environ["PRESERVE_ORDER_MS"]=="2000":
+                for entry in c["env"]:
+                    if entry["name"]=="JAVA_TOOL_OPTIONS":
+                        entry["value"]+=" -Dts-order-service.ribbon.ServerListRefreshInterval=2000"
         c["resources"]={"requests":{"cpu":"35m","memory":"110Mi"},"limits":{"memory":"440Mi"}}
         yield obj
 

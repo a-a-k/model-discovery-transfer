@@ -182,7 +182,7 @@ jobs:
           path: publication/
 
   factorial:
-    if: startsWith(github.event.head_commit.message, 'Compare separate booking timeouts')
+    if: startsWith(github.event.head_commit.message, 'Compare separate booking timeouts') || startsWith(github.event.head_commit.message, 'Compare Preserve Order refresh')
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:
@@ -191,8 +191,9 @@ jobs:
       matrix:
         pair: [1, 2, 3, 4, 5, 6]
         phase: [early, late]
-        lane: [a, b, c, d]
+        lane: ${{ fromJSON(startsWith(github.event.head_commit.message, 'Compare Preserve Order refresh') && '["a","b"]' || '["a","b","c","d"]') }}
     env:
+      BOOKING_REFRESH: ${{ startsWith(github.event.head_commit.message, 'Compare Preserve Order refresh') && 'yes' || 'no' }}
       BOOKING_FACTOR: 'yes'
       BOOKING_PAIR: ${{ matrix.pair }}
       BOOKING_FIXTURES: serial
@@ -212,6 +213,9 @@ jobs:
           command -v tcpdump || (sudo apt-get update -qq && sudo apt-get install -y tcpdump)
           python -B -m unittest discover -s tests -p 'test_booking*.py'
           arm=$(python -c 'import os; from study.booking_factor import assign; print(assign(os.environ["GITHUB_RUN_ID"],os.environ["PHASE"],os.environ["BOOKING_PAIR"],os.environ["LANE"]))')
+          if [[ "$BOOKING_REFRESH" == yes ]]; then
+            arm=both
+          fi
           echo "BOOKING_ARM=$arm" >> "$GITHUB_ENV"
           checkout_subject train_ticket .run/train-ticket
           python -m study.booking_budget

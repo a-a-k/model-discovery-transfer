@@ -77,13 +77,20 @@ class Trial(Probe):
         self.factor=os.environ.get("BOOKING_FACTOR")=="yes"
         self.limit_log=defaultdict(set)
         run,lane=os.environ["GITHUB_RUN_ID"],os.environ["LANE"]
-        expected=assign(run,self.phase,self.pair,lane) if self.factor else assignment(run,self.phase,lane,self.pair)
+        self.refresh=os.getenv("BOOKING_REFRESH")=="yes"
+        if self.refresh and (not self.factor or not self.pair):
+            raise ValueError("Both client probes and paired allocation required")
+        expected="both" if self.refresh else (assign(run,self.phase,self.pair,lane) if self.factor else assignment(run,self.phase,lane,self.pair))
         if self.arm!=expected:
             raise ValueError("Incorrect assignment")
         self.events=defaultdict(list)
         self.factory={}
         self.report.update(phase=self.phase,arm=self.arm,lane=os.environ["LANE"],
                            target_s=PHASE[self.phase],build=json.loads(Path(".run/booking/build.json").read_text()))
+        if self.refresh:
+            self.report["arm"]=assignment(run,self.phase,lane,self.pair)
+            self.report["preserve_order_ms"]=2000 if self.report["arm"]=="bounded" else 30000
+            os.environ["PRESERVE_ORDER_MS"]=str(self.report["preserve_order_ms"])
 
     def follow(self,args,consume):
         if "logs" not in args:
@@ -110,6 +117,12 @@ class Trial(Probe):
         for service in self.report["build"]:
             config=json.loads(invoke([*KUBE,"get","deployment",service,"-o","json"]))
             c=config["spec"]["template"]["spec"]["containers"][0]
+            if self.refresh:
+                props=[v for e in c["env"] if e["name"]=="JAVA_TOOL_OPTIONS"
+                       for v in e["value"].split() if "ServerListRefreshInterval" in v]
+                fast=service=="ts-preserve-service" and self.report["arm"]=="bounded"
+                if props!=(["-Dts-order-service.ribbon.ServerListRefreshInterval=2000"] if fast else []):
+                    raise ValueError("Unexpected refresh properties")
             if c["image"]!=self.report["build"][service]["image"] or not any(
                     e["name"]=="BOOKING_STUDY_ARM" and e["value"]==self.arm for e in c["env"]):
                 raise ValueError("Deployment mismatch")
