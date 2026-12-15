@@ -25,10 +25,10 @@ PAIRS=tuple("123456")
 ARMS=("stock","bounded")
 
 
-def validate(d,phase,pair,lane):
-    arm=assignment(RUN,phase,lane,pair)
+def validate(d,phase,pair,lane,run=RUN,revision=REV):
+    arm=assignment(run,phase,lane,pair)
     if (d["run"],d["revision"],d["phase"],d["pair"],d["lane"],d["arm"],d["seat"],d["booking"],d["obi"])!=(
-            RUN,REV,phase,pair,lane,arm,"short","regular",False):
+            run,revision,phase,pair,lane,arm,"short","regular",False):
         raise ValueError("Incorrect assignment")
     if d["control_quality"]!=control_quality("train-ticket",d["control"]["rows"]):
         raise ValueError("Control mismatch")
@@ -131,50 +131,71 @@ def previous_controls():
                    response_after_command=sum(r["start_ms"]+r["elapsed"]>0 for r in lost))
 
 
-def main():
-    require_actions()
-    OUT.mkdir()
-    subprocess.run(["gh","run","download",RUN,"-p","repeat-*","-D","inputs"],check=True)
-    jobs=json.loads(subprocess.check_output(["gh","api",f"repos/{{owner}}/{{repo}}/actions/runs/{RUN}/jobs?per_page=100"]))["jobs"]
+def collect(run,revision,cells,out):
+    folder=Path("inputs")/run
+    out.mkdir(parents=True,exist_ok=True)
+    subprocess.run(["gh","run","download",run,"-p","repeat-*","-D",str(folder)],check=True)
+    jobs=json.loads(subprocess.check_output(["gh","api",f"repos/{{owner}}/{{repo}}/actions/runs/{run}/jobs?per_page=100"]))["jobs"]
     jobs={j["name"]:j for j in jobs}
     durations=[]
     summaries={}
     tables={"deployments":[],"outcomes":[],"stages":[],"clients":[]}
     baseline=None
-    for phase,pair,lane in product(PHASE,PAIRS,"ab"):
+    for phase,pair,lane in cells:
         name=f"repeat-{pair}-{phase}-{lane}"
         job=jobs[f"replicate ({pair}, {phase}, {lane})"]
-        arm=assignment(RUN,phase,lane,pair)
+        arm=assignment(run,phase,lane,pair)
         ident=dict(phase=phase,pair=pair,arm=arm,lane=lane)
         seconds=(datetime.fromisoformat(job["completed_at"])-datetime.fromisoformat(job["started_at"])).total_seconds()
         durations.append(dict(**ident,id=job["id"],status=job["conclusion"],runner_seconds=seconds))
-        path=Path("inputs")/name/"clients.json"
+        path=folder/name/"clients.json"
         if job["conclusion"]!="success":
             print("Incomplete",name,job["conclusion"])
             if path.exists():
-                (OUT/(name+"-partial.json.gz")).write_bytes(gzip.compress(path.read_bytes(),mtime=0))
+                (out/(name+"-partial.json.gz")).write_bytes(gzip.compress(path.read_bytes(),mtime=0))
             continue
         payload=path.read_bytes()
         d=json.loads(payload)
-        validate(d,phase,pair,lane)
+        validate(d,phase,pair,lane,run,revision)
         build={k:(v["base"],v["before"],v["image"]) for k,v in d["build"].items()}
         if baseline is not None and build!=baseline:
             raise ValueError("Different input builds")
         baseline=build
-        (OUT/(name+".json.gz")).write_bytes(gzip.compress(payload,mtime=0))
+        (out/(name+".json.gz")).write_bytes(gzip.compress(payload,mtime=0))
         summary=deployment(d)
         summaries[phase,pair,arm]=summary
         tables["deployments"].append(dict(**ident,**summary))
         for key,fn in (("outcomes",outcomes),("stages",waiting),("clients",contacts)):
             tables[key].extend(dict(**ident,**r) for r in fn(d))
+    tables["job-durations"]=durations
+    return tables,summaries
+
+
+def observed(phase,pairs,deployments):
+    # Descriptive totals only. Incomplete pairs never enter a sign test.
+    keys=[r["pair"] for r in pairs if r["phase"]==phase and r["complete"]]
+    for arm in ARMS:
+        items=[deployments[phase,i,arm] for i in keys]
+        row=dict(phase=phase,arm=arm,observed_pairs=len(keys),bookings_per_window=115*len(keys),
+                 searches_per_window=460*len(keys))
+        for k in ("pre_lost","post_lost","excess","search_lost","extra_search_losses",
+                  "no_ack_order","extra_no_ack_order","new_match","pool_wait","after_n","after_lost",
+                  "after_wait_timeout_order"):
+            row[k]=sum(r[k] for r in items) if items and all(r[k] is not None for r in items) else None
+        yield row
+
+
+def main():
+    require_actions()
+    tables,summaries=collect(RUN,REV,product(PHASE,PAIRS,"ab"),OUT)
     tables["pairs"]=[match(p,i,summaries) for p,i in product(PHASE,PAIRS)]
     tables["phases"]=[phase_result(p,tables["pairs"],summaries) for p in PHASE]
-    tables["job-durations"]=durations
+    tables["observed"]=[row for phase in PHASE for row in observed(phase,tables["pairs"],summaries)]
     tables["previous-controls"]=list(previous_controls())
     for key,rows in tables.items():
         if rows:
             export(key+".csv",rows)
-        if key in ("phases","pairs","previous-controls"):
+        if key in ("phases","pairs","previous-controls","observed"):
             print((OUT/(key+".csv")).read_text())
     (OUT/"pairs.svg").write_text(render(tables["pairs"]))
     (OUT/"SHA256SUMS").write_text("".join(f"{sha256(p.read_bytes()).hexdigest()}  {p.name}\n"

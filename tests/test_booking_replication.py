@@ -55,3 +55,15 @@ class Replication(unittest.TestCase):
         ElementTree.fromstring(svg)
         self.assertIn("-40",svg)
         self.assertIn("Incomplete deployment pair",svg)
+
+    def test_incomplete_pair_descriptive_only(self):
+        from study.booking_replication_report import observed
+        data=dataset()
+        del data["early","2","stock"]
+        for d in data.values():
+            d.update(new_match=0,after_n=None,after_lost=None,after_wait_timeout_order=None)
+        pairs=[match("early",i,data) for i in PAIRS]
+        rows=list(observed("early",pairs,data))
+        self.assertEqual([r["bookings_per_window"] for r in rows],[575,575])
+        self.assertEqual(rows[1]["excess"],50)
+        self.assertIsNone(rows[0]["after_n"])
