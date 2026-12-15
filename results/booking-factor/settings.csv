@@ -1,0 +1,9 @@
+phase,arm,deployments,valid,booking_n,search_n,security_ms,preserve_ms,pre_lost,post_lost,excess,no_ack_order,extra_no_ack_order,search_lost,extra_search_losses,pool_wait,new_match,late_create,late_create_lost,late_create_unconfirmed,both_routes_observed,lookup_to_removed,create_to_removed,either_to_removed,after_n,after_lost,observer_confirmed
+early,neither,6,5,690,2760,2000,2000,30,159,129,124,95,245,237,2,0,128,128,124,690,22,35,48,473,78,6
+early,security,6,5,690,2760,191,2000,2,95,93,56,54,25,25,0,0,48,48,48,690,12,39,47,496,34,6
+early,preserve,6,6,690,2760,2000,191,0,27,27,9,9,19,19,0,0,9,9,9,690,19,18,31,484,0,6
+early,both,6,6,690,2760,191,191,0,18,18,0,0,14,14,0,0,0,0,0,690,12,18,25,489,0,6
+late,neither,6,6,690,2760,2000,2000,1,157,156,122,121,81,80,1,0,124,124,119,690,29,35,58,55,5,6
+late,security,6,6,690,2760,191,2000,0,121,121,83,83,111,111,0,0,79,79,79,690,18,38,50,63,5,6
+late,preserve,6,5,690,2760,2000,191,2,114,112,92,90,25,24,0,0,92,92,90,690,30,22,46,52,2,6
+late,both,6,6,690,2760,191,191,0,24,24,0,0,13,13,0,0,0,0,0,689,18,23,32,55,0,6

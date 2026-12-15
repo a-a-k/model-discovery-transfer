@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="718" viewBox="0 0 1000 718" role="img">
+<title>Lost bookings by client connection timeout and withdrawal timing</title>
+<rect width="1000" height="718" fill="#ffffff"/>
+<g font-family="DejaVu Sans,Arial,sans-serif" fill="#183251">
+<text x="30" y="36" font-size="24" font-weight="700" text-anchor="start" fill="#183251">Bookings without timely confirmation or a correct order</text>
+<text x="30" y="65" font-size="15" font-weight="400" text-anchor="start" fill="#183251">Each row shows four fresh deployments with 115 bookings each after one Order replica was removed.</text>
+<text x="30" y="91" font-size="15" font-weight="400" text-anchor="start" fill="#183251">Columns identify which clients use 191 ms. Every other client in the comparison uses 2,000 ms.</text>
+<text x="210" y="128" font-size="16" font-weight="700" text-anchor="middle" fill="#183251">Neither</text>
+<text x="430" y="128" font-size="16" font-weight="700" text-anchor="middle" fill="#183251">Security only</text>
+<text x="650" y="128" font-size="16" font-weight="700" text-anchor="middle" fill="#183251">Preserve only</text>
+<text x="870" y="128" font-size="16" font-weight="700" text-anchor="middle" fill="#183251">Both</text>
+<text x="30" y="162" font-size="16" font-weight="700" text-anchor="start" fill="#183251">Early refresh</text>
+<text x="30" y="193" font-size="14" font-weight="400" text-anchor="start" fill="#183251">Set 1</text>
+<rect x="119" y="180" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="119" y="180" width="12.0" height="15" rx="2" fill="#984b31"/>
+<text x="302" y="193" font-size="14" font-weight="600" text-anchor="end" fill="#183251">10</text>
+<rect x="339" y="180" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="339" y="180" width="8.4" height="15" rx="2" fill="#617791"/>
+<text x="522" y="193" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="559" y="180" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="559" y="180" width="3.6" height="15" rx="2" fill="#617791"/>
+<text x="742" y="193" font-size="14" font-weight="600" text-anchor="end" fill="#183251">3</text>
+<rect x="779" y="180" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="779" y="180" width="3.6" height="15" rx="2" fill="#1a657d"/>
+<text x="962" y="193" font-size="14" font-weight="600" text-anchor="end" fill="#183251">3</text>
+<text x="30" y="224" font-size="14" font-weight="400" text-anchor="start" fill="#183251">Set 2</text>
+<rect x="119" y="211" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="119" y="211" width="8.4" height="15" rx="2" fill="#984b31"/>
+<text x="302" y="224" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="339" y="211" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="339" y="211" width="72.0" height="15" rx="2" fill="#617791"/>
+<text x="522" y="224" font-size="14" font-weight="600" text-anchor="end" fill="#183251">60*</text>
+<rect x="559" y="211" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="559" y="211" width="9.6" height="15" rx="2" fill="#617791"/>
+<text x="742" y="224" font-size="14" font-weight="600" text-anchor="end" fill="#183251">8</text>
+<rect x="779" y="211" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="779" y="211" width="3.6" height="15" rx="2" fill="#1a657d"/>
+<text x="962" y="224" font-size="14" font-weight="600" text-anchor="end" fill="#183251">3</text>
+<text x="30" y="255" font-size="14" font-weight="400" text-anchor="start" fill="#183251">Set 3</text>
+<rect x="119" y="242" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="119" y="242" width="12.0" height="15" rx="2" fill="#984b31"/>
+<text x="302" y="255" font-size="14" font-weight="600" text-anchor="end" fill="#183251">10</text>
+<rect x="339" y="242" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="339" y="242" width="8.4" height="15" rx="2" fill="#617791"/>
+<text x="522" y="255" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="559" y="242" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="559" y="242" width="3.6" height="15" rx="2" fill="#617791"/>
+<text x="742" y="255" font-size="14" font-weight="600" text-anchor="end" fill="#183251">3</text>
+<rect x="779" y="242" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="779" y="242" width="3.6" height="15" rx="2" fill="#1a657d"/>
+<text x="962" y="255" font-size="14" font-weight="600" text-anchor="end" fill="#183251">3</text>
+<text x="30" y="286" font-size="14" font-weight="400" text-anchor="start" fill="#183251">Set 4</text>
+<rect x="119" y="273" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="119" y="273" width="138.0" height="15" rx="2" fill="#984b31"/>
+<text x="302" y="286" font-size="14" font-weight="600" text-anchor="end" fill="#183251">115*</text>
+<rect x="339" y="273" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="339" y="273" width="8.4" height="15" rx="2" fill="#617791"/>
+<text x="522" y="286" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="559" y="273" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="559" y="273" width="3.6" height="15" rx="2" fill="#617791"/>
+<text x="742" y="286" font-size="14" font-weight="600" text-anchor="end" fill="#183251">3</text>
+<rect x="779" y="273" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="779" y="273" width="3.6" height="15" rx="2" fill="#1a657d"/>
+<text x="962" y="286" font-size="14" font-weight="600" text-anchor="end" fill="#183251">3</text>
+<text x="30" y="317" font-size="14" font-weight="400" text-anchor="start" fill="#183251">Set 5</text>
+<rect x="119" y="304" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="119" y="304" width="12.0" height="15" rx="2" fill="#984b31"/>
+<text x="302" y="317" font-size="14" font-weight="600" text-anchor="end" fill="#183251">10</text>
+<rect x="339" y="304" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="339" y="304" width="8.4" height="15" rx="2" fill="#617791"/>
+<text x="522" y="317" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="559" y="304" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="559" y="304" width="8.4" height="15" rx="2" fill="#617791"/>
+<text x="742" y="317" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="779" y="304" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="779" y="304" width="3.6" height="15" rx="2" fill="#1a657d"/>
+<text x="962" y="317" font-size="14" font-weight="600" text-anchor="end" fill="#183251">3</text>
+<text x="30" y="348" font-size="14" font-weight="400" text-anchor="start" fill="#183251">Set 6</text>
+<rect x="119" y="335" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="119" y="335" width="8.4" height="15" rx="2" fill="#984b31"/>
+<text x="302" y="348" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="339" y="335" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="339" y="335" width="8.4" height="15" rx="2" fill="#617791"/>
+<text x="522" y="348" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="559" y="335" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="559" y="335" width="3.6" height="15" rx="2" fill="#617791"/>
+<text x="742" y="348" font-size="14" font-weight="600" text-anchor="end" fill="#183251">3</text>
+<rect x="779" y="335" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="779" y="335" width="3.6" height="15" rx="2" fill="#1a657d"/>
+<text x="962" y="348" font-size="14" font-weight="600" text-anchor="end" fill="#183251">3</text>
+<text x="30" y="408" font-size="16" font-weight="700" text-anchor="start" fill="#183251">Late refresh</text>
+<text x="30" y="439" font-size="14" font-weight="400" text-anchor="start" fill="#183251">Set 1</text>
+<rect x="119" y="426" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="119" y="426" width="12.0" height="15" rx="2" fill="#984b31"/>
+<text x="302" y="439" font-size="14" font-weight="600" text-anchor="end" fill="#183251">10</text>
+<rect x="339" y="426" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="339" y="426" width="8.4" height="15" rx="2" fill="#617791"/>
+<text x="522" y="439" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="559" y="426" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="559" y="426" width="7.2" height="15" rx="2" fill="#617791"/>
+<text x="742" y="439" font-size="14" font-weight="600" text-anchor="end" fill="#183251">6</text>
+<rect x="779" y="426" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="779" y="426" width="4.8" height="15" rx="2" fill="#1a657d"/>
+<text x="962" y="439" font-size="14" font-weight="600" text-anchor="end" fill="#183251">4</text>
+<text x="30" y="470" font-size="14" font-weight="400" text-anchor="start" fill="#183251">Set 2</text>
+<rect x="119" y="457" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="119" y="457" width="8.4" height="15" rx="2" fill="#984b31"/>
+<text x="302" y="470" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="339" y="457" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="339" y="457" width="8.4" height="15" rx="2" fill="#617791"/>
+<text x="522" y="470" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="559" y="457" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="559" y="457" width="8.4" height="15" rx="2" fill="#617791"/>
+<text x="742" y="470" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="779" y="457" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="779" y="457" width="4.8" height="15" rx="2" fill="#1a657d"/>
+<text x="962" y="470" font-size="14" font-weight="600" text-anchor="end" fill="#183251">4</text>
+<text x="30" y="501" font-size="14" font-weight="400" text-anchor="start" fill="#183251">Set 3</text>
+<rect x="119" y="488" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="119" y="488" width="130.8" height="15" rx="2" fill="#984b31"/>
+<text x="302" y="501" font-size="14" font-weight="600" text-anchor="end" fill="#183251">109</text>
+<rect x="339" y="488" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="339" y="488" width="103.2" height="15" rx="2" fill="#617791"/>
+<text x="522" y="501" font-size="14" font-weight="600" text-anchor="end" fill="#183251">86</text>
+<rect x="559" y="488" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="559" y="488" width="9.6" height="15" rx="2" fill="#617791"/>
+<text x="742" y="501" font-size="14" font-weight="600" text-anchor="end" fill="#183251">8</text>
+<rect x="779" y="488" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="779" y="488" width="4.8" height="15" rx="2" fill="#1a657d"/>
+<text x="962" y="501" font-size="14" font-weight="600" text-anchor="end" fill="#183251">4</text>
+<text x="30" y="532" font-size="14" font-weight="400" text-anchor="start" fill="#183251">Set 4</text>
+<rect x="119" y="519" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="119" y="519" width="13.2" height="15" rx="2" fill="#984b31"/>
+<text x="302" y="532" font-size="14" font-weight="600" text-anchor="end" fill="#183251">11</text>
+<rect x="339" y="519" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="339" y="519" width="8.4" height="15" rx="2" fill="#617791"/>
+<text x="522" y="532" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="559" y="519" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="559" y="519" width="9.6" height="15" rx="2" fill="#617791"/>
+<text x="742" y="532" font-size="14" font-weight="600" text-anchor="end" fill="#183251">8</text>
+<rect x="779" y="519" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="779" y="519" width="4.8" height="15" rx="2" fill="#1a657d"/>
+<text x="962" y="532" font-size="14" font-weight="600" text-anchor="end" fill="#183251">4</text>
+<text x="30" y="563" font-size="14" font-weight="400" text-anchor="start" fill="#183251">Set 5</text>
+<rect x="119" y="550" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="119" y="550" width="12.0" height="15" rx="2" fill="#984b31"/>
+<text x="302" y="563" font-size="14" font-weight="600" text-anchor="end" fill="#183251">10</text>
+<rect x="339" y="550" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="339" y="550" width="8.4" height="15" rx="2" fill="#617791"/>
+<text x="522" y="563" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="559" y="550" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="559" y="550" width="8.4" height="15" rx="2" fill="#617791"/>
+<text x="742" y="563" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="779" y="550" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="779" y="550" width="4.8" height="15" rx="2" fill="#1a657d"/>
+<text x="962" y="563" font-size="14" font-weight="600" text-anchor="end" fill="#183251">4</text>
+<text x="30" y="594" font-size="14" font-weight="400" text-anchor="start" fill="#183251">Set 6</text>
+<rect x="119" y="581" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="119" y="581" width="12.0" height="15" rx="2" fill="#984b31"/>
+<text x="302" y="594" font-size="14" font-weight="600" text-anchor="end" fill="#183251">10</text>
+<rect x="339" y="581" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="339" y="581" width="8.4" height="15" rx="2" fill="#617791"/>
+<text x="522" y="594" font-size="14" font-weight="600" text-anchor="end" fill="#183251">7</text>
+<rect x="559" y="581" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="559" y="581" width="93.6" height="15" rx="2" fill="#617791"/>
+<text x="742" y="594" font-size="14" font-weight="600" text-anchor="end" fill="#183251">78*</text>
+<rect x="779" y="581" width="138" height="15" rx="2" fill="#edf1f5"/>
+<rect x="779" y="581" width="4.8" height="15" rx="2" fill="#1a657d"/>
+<text x="962" y="594" font-size="14" font-weight="600" text-anchor="end" fill="#183251">4</text>
+<text x="30" y="643" font-size="13" font-weight="400" text-anchor="start" fill="#183251">Each bar runs from 0 to 115. An asterisk marks a deployment that failed a timing, control or integrity check.</text>
+<text x="30" y="671" font-size="13" font-weight="400" text-anchor="start" fill="#183251">The primary test compares the two outer columns after subtracting control losses. Middle columns are descriptive.</text>
+<text x="30" y="697" font-size="13" font-weight="400" text-anchor="start" fill="#183251">See phases.csv for the full decision and settings.csv for SQL and search outcomes.</text>
+</g></svg>

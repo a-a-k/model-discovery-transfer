@@ -1,0 +1,12 @@
+{
+  "controls": 2760,
+  "longest_ms": {
+    "verify": 190,
+    "lookup": 82,
+    "create": 157
+  },
+  "short_ms": 191,
+  "max_booking_ms": 1243,
+  "remaining_ms": 1618,
+  "within_budget": 2760
+}

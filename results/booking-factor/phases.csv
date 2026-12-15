@@ -1,0 +1,3 @@
+phase,complete_pairs,passing_pairs,wins,one_sided_p,adjusted_p,median_reduction,neither_post_lost,both_post_lost,neither_excess,both_excess,neither_pool_wait,both_pool_wait,neither_search_lost,both_search_lost,neither_extra_search_losses,both_extra_search_losses,neither_no_ack_order,both_no_ack_order,neither_extra_no_ack_order,both_extra_no_ack_order,no_worse_secondary,strict_result
+early,6,5,6,0.015625,0.03125,7.0,159,18,129,18,2,0,245,14,237,14,124,0,95,0,True,False
+late,6,6,6,0.015625,0.03125,6.0,157,24,156,24,1,0,81,13,80,13,122,0,121,0,True,True

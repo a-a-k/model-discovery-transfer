@@ -1,0 +1,13 @@
+phase,pair,complete,comparable,neither_pre,both_pre,neither_fault,both_fault,neither_excess,both_excess,reduction,win,neither_wait,both_wait,neither_unconfirmed,both_unconfirmed,security_gap_ms
+early,1,True,True,0,0,10,3,10,3,7,True,1,0,3,0,83.087
+early,2,True,True,0,0,7,3,7,3,4,True,0,0,0,0,64.54
+early,3,True,True,0,0,10,3,10,3,7,True,0,0,3,0,79.124
+early,4,True,False,30,0,115,3,85,3,82,True,0,0,115,0,28.861
+early,5,True,True,0,0,10,3,10,3,7,True,0,0,3,0,53.93
+early,6,True,True,0,0,7,3,7,3,4,True,1,0,0,0,60.602
+late,1,True,True,0,0,10,4,10,4,6,True,0,0,3,0,29.192
+late,2,True,True,0,0,7,4,7,4,3,True,0,0,2,0,82.828
+late,3,True,True,1,0,109,4,108,4,104,True,1,0,107,0,3.662
+late,4,True,True,0,0,11,4,11,4,7,True,0,0,4,0,13.91
+late,5,True,True,0,0,10,4,10,4,6,True,0,0,3,0,14.225
+late,6,True,True,0,0,10,4,10,4,6,True,0,0,3,0,13.679

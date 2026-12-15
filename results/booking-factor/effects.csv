@@ -1,0 +1,11 @@
+phase,before,after,complete,comparable,wins,ties,total_reduction,median_reduction
+early,neither,both,6,5,6,0,111,7.0
+early,neither,security,6,4,4,1,36,3.0
+early,preserve,both,6,6,2,4,9,0.0
+early,neither,preserve,6,5,5,0,102,5.5
+early,security,both,6,5,6,0,75,4.0
+late,neither,both,6,6,6,0,132,6.0
+late,neither,security,6,6,5,1,35,3.0
+late,preserve,both,6,5,6,0,88,3.5
+late,neither,preserve,6,5,4,1,44,3.0
+late,security,both,6,6,6,0,97,3.0

@@ -1,0 +1,13 @@
+phase,block,complete,comparable,security_effect,preserve_effect,interaction
+early,1,True,True,1.5,5.5,-3
+early,2,True,False,-23.0,27.0,56
+early,3,True,True,1.5,5.5,-3
+early,4,True,False,39.0,43.0,-78
+early,5,True,True,3.5,3.5,1
+early,6,True,True,0.0,4.0,0
+late,1,True,True,2.5,3.5,-1
+late,2,True,True,1.5,1.5,3
+late,3,True,True,13.0,91.0,-18
+late,4,True,True,4.0,3.0,0
+late,5,True,True,3.0,3.0,0
+late,6,True,False,37.5,-31.5,69
