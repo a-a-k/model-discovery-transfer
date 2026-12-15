@@ -7,6 +7,13 @@ from study.booking_refresh_report import timing, aggregate, cadence, PRESERVE
 
 
 class Refresh(unittest.TestCase):
+    def test_verify_to_create_gap(self):
+        from study.booking_refresh_audit import gap
+        events=[[55,"verify","response"],[2100,"create","begin"]]
+        self.assertEqual(gap({"stages":events}),2045)
+        self.assertIsNone(gap({"stages":events[:1]}))
+        self.assertIsNone(gap({"stages":events*2}))
+
     def test_choice_crosses_registry_boundary(self):
         doc = dict(slot="c",registry_excluded_ms=900,clients={PRESERVE:dict(first_exclusion_ms=1800)})
         doc["reservations"] = [

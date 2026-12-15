@@ -1,0 +1,17 @@
+phase,origin,period,n,lost,unknown_target,withdrawn,withdrawn_lost
+early,choice,after_preserve,492,0,0,0,0
+early,choice,before_registry,12,1,0,1,1
+early,choice,between,186,17,0,17,17
+early,choice,unknown,0,0,0,0,0
+early,start,after_preserve,489,0,0,0,0
+early,start,before_registry,13,1,0,1,1
+early,start,between,188,17,0,17,17
+early,start,unknown,0,0,0,0,0
+late,choice,after_preserve,63,0,0,0,0
+late,choice,before_registry,8,3,0,3,3
+late,choice,between,618,20,0,20,20
+late,choice,unknown,1,1,1,0,0
+late,start,after_preserve,55,0,0,0,0
+late,start,before_registry,15,6,1,5,5
+late,start,between,620,18,0,18,18
+late,start,unknown,0,0,0,0,0

@@ -1,0 +1,5 @@
+phase,arm,refresh_ms,deployments,valid,n_per_window,pre_lost,post_lost,excess,search_lost,extra_search_losses,no_ack_order,extra_no_ack_order,withdrawn,unknown_target,list_reads
+early,stock,30000,6,6,690,1,15,14,17,17,0,0,15,0,6
+early,bounded,2000,6,6,690,0,116,116,94,92,109,109,7,0,88
+late,stock,30000,5,5,575,0,22,22,12,12,1,1,20,1,5
+late,bounded,2000,6,5,690,18,118,100,158,154,112,95,6,0,88

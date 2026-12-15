@@ -252,7 +252,7 @@ jobs:
           if-no-files-found: error
 
   target-audit:
-    if: startsWith(github.event.head_commit.message, 'Reconcile residual booking failures')
+    if: startsWith(github.event.head_commit.message, 'Reconcile residual booking failures') || startsWith(github.event.head_commit.message, 'Audit Preserve deadlines')
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -261,8 +261,8 @@ jobs:
       - uses: actions/setup-python@v6
         with: {python-version: '3.13'}
       - run: |
-          python -m pip install -q requests==2.32.3
-          python -B -m study.booking_target_audit
+          python -m pip install -q requests==2.32.3 pyyaml==6.0.2
+          python -B -m study.${{ startsWith(github.event.head_commit.message, 'Audit Preserve deadlines') && 'booking_refresh_audit' || 'booking_target_audit' }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: target-audit
