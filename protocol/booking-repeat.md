@@ -15,3 +15,38 @@ The preceding setup failures were two read timeouts and one server error on cont
 Randomly assign original and bounded versions within six pairs at each Security refresh target (5.424 and 24.189 seconds). Use the same release, setup checks, victim, continuous 575/29 operations per second, 575 control requests, 40 separate transition requests and 575 post-command requests. Check 460 searches and 115 bookings in each main window, the two-second deadline and SQL at 20 and 150 seconds after traffic.
 
 For each timing compare the increase in failed or late bookings from control to withdrawal. A strictly smaller increase wins. Use the same one-sided paired sign test and two-phase Bonferroni correction. All six pairs must be present and all six must improve. Also apply the original 99% control objectives, timing and identity checks, SQL integrity checks and no increase in either absolute or excess search losses or unconfirmed orders across the six pairs in that phase. A favorable booking test alone cannot meet the full rule. Keep the post-exclusion subset descriptive.
+
+## Results
+
+[Design before testing](https://github.com/a-a-k/model-discovery-transfer/blob/cb840659987b6b4a093796e08aa5bd16558ce17b/protocol/booking-repeat.md) · [24 GitHub deployments](https://github.com/a-a-k/model-discovery-transfer/actions/runs/49524184922) · [Automated reconciliation](https://github.com/a-a-k/model-discovery-transfer/actions/runs/49530395344) · [Timeout patch](../repair/bound-connect.patch)
+
+All 24 jobs finished. All 12 pairs passed the deployment, timing, control and SQL checks. Every control booking received a timely confirmation and had exactly one matching order. No replacement passenger was needed. This run cannot establish why the earlier preparation errors occurred. Total deployment time summed over concurrent jobs was 37,510 runner seconds, excluding analysis and human effort.
+
+Each phase had six independent deployment pairs. Each arm contributed 690 withdrawal bookings and 2,760 searches. A lost booking means there was no valid confirmation within two seconds with a matching order at the final audit. A booking without timely confirmation can still have a matching order. The latter count is a subset of losses.
+
+|Security refresh target|Original losses|Losses with patch|Original orders without timely confirmation|With patch|Pairs improved|Adjusted one-sided p|Full rule|
+|---|---:|---:|---:|---:|---:|---:|---|
+|Early, 5.424 s|451/690|57/690|415|14|5/6|0.21875|Not met|
+|Late, 24.189 s|414/690|75/690|328|37|6/6|0.03125|Met|
+
+![Booking loss changes for each independently deployed pair](../results/booking-repeat/pairs.svg)
+
+The chart checks apply to deployment quality. The decision also depends on paired improvement, search and order outcomes. The one-sided sign test uses the six pairs per phase as independent units. Unadjusted p-values were 0.109375 and 0.015625 respectively. The reported adjustment covers the two prespecified timings within this repeat. No requests or runs from earlier series enter the test.
+
+* Late refresh met the registered rule. Reductions ranged from 6 to 99 lost bookings per 115, with a paired median of 54.5. Search losses fell from 15 to 13. Orders without timely confirmation persisted, including 23 in one modified deployment.
+* Early refresh showed lower total booking losses, with a median reduction of 95 per pair. In pair 2 losses increased from 9 to 12, and orders without timely confirmation from 0 to 5. Search losses were 13 on both versions, but the increase over control was 12 versus 13. This also failed the no-increase rule. The difference of one search does not by itself establish a regression.
+
+### After the last caller removed the withdrawn address
+
+|Timing|Original booking losses|Losses with patch|
+|---|---:|---:|
+|Early|329/495|0/489|
+|Late|37/66|0/55|
+
+These are subsets of the above windows, with exposure lengths determined by observed client logs. Each failed original booking in these subsets had a sampled connection pool wait when Preserve called Security, timed out and had a matching SQL order by the final audit. This supports persistent interference from earlier calls. The two clients were changed together. The individual contribution of each is unresolved. The late subset is short. Zero observed losses after address removal does not establish a guarantee for future withdrawals.
+
+### Interpretation for PBS
+
+The late result supports the joint application timeout intervention under these conditions. The unchanged structural projection expected zero additional losses in the entire withdrawal window. The measured increases were positive in both versions. The discrepancy prompted the investigation, and the network, stack and SQL evidence helped explain it. A direct comparison of control and withdrawal with the same observations also exposes the failure. The investigator and independent skeptic retain NO-GO on a claim of PBS superiority in accuracy or cost.
+
+[Individual pairs](../results/booking-repeat/pairs.csv) · [Statistical decisions](../results/booking-repeat/phases.csv) · [Observed counts](../results/booking-repeat/observed.csv) · [Window outcomes](../results/booking-repeat/outcomes.csv) · [Deployment checks](../results/booking-repeat/deployments.csv) · [Client events](../results/booking-repeat/clients.csv) · [Stack samples by stage](../results/booking-repeat/stages.csv) · [Passenger setup](../results/booking-repeat/preparation.csv) · [Runner times](../results/booking-repeat/job-durations.csv) · [Checksums](../results/booking-repeat/SHA256SUMS)

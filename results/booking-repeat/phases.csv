@@ -1,0 +1,3 @@
+phase,complete_pairs,passing_pairs,wins,one_sided_p,adjusted_p,median_reduction,stock_post_lost,bounded_post_lost,stock_excess,bounded_excess,stock_pool_wait,bounded_pool_wait,stock_search_lost,bounded_search_lost,stock_extra_search_losses,bounded_extra_search_losses,stock_no_ack_order,bounded_no_ack_order,stock_extra_no_ack_order,bounded_extra_no_ack_order,no_worse_secondary,strict_result
+early,6,6,5,0.109375,0.21875,95.0,451,57,451,57,395,5,13,13,12,13,415,14,415,14,False,False
+late,6,6,6,0.015625,0.03125,54.5,414,75,414,75,304,0,15,13,15,13,328,37,328,37,True,True
