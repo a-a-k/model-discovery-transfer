@@ -1,0 +1,5 @@
+phase,pair,arm,lane,slot,target_s,security_ms,preserve_ms,all_ms,stable,control_ok,pre_lost,post_lost,n_each,excess,topology_only_excess,extra_search_losses,issues,control_last_start_ms,protected,registered,phase_ok,observed_all,clean_sql,search_lost,no_ack_order,extra_no_ack_order,new_match,pool_wait,after_n,after_lost,after_wait_timeout_order,checks_ok
+early,3,bounded,a,c,5.424,5356.67,7466.66,7466.66,True,True,0,11,115,11,0,3,{},-2070.17,True,3,True,True,True,3,4,4,0,2,82,0,0,True
+early,3,stock,b,c,5.424,5298.312,7335.072,7335.072,True,True,0,108,115,108,0,3,{},-2071.63,True,3,True,True,True,3,104,104,104,99,83,83,83,True
+late,5,stock,a,c,24.189,24084.418,26400.438,26400.438,True,True,0,47,115,47,0,2,{},-2068.02,True,3,True,True,True,2,16,16,0,14,10,6,6,True
+late,5,bounded,b,c,24.189,24085.576,27490.191,27490.191,True,True,0,11,115,11,0,3,{},-2069.46,True,3,True,True,True,3,3,3,0,0,4,0,0,True

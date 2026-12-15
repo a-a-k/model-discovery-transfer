@@ -1,0 +1,5 @@
+phase,pair,arm,lane,id,status,runner_seconds
+early,3,bounded,a,152440625464,success,1431.0
+early,3,stock,b,152440624704,success,1581.0
+late,5,stock,a,152440625567,success,1748.0
+late,5,bounded,b,152440625502,success,1824.0

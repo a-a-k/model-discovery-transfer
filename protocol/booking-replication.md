@@ -54,3 +54,20 @@ The [earlier control audit](../results/booking-replication/previous-controls.csv
 Both timing profiles lack the sixth complete pair. The registered decision therefore remains unconfirmed and the primary p-values are undefined. The late phase also had one more search loss with the patch, failing the no-increase rule. This small difference alone does not establish a search regression. The observed decrease in booking losses and the reduction in sampled waits support the proposed mechanism. The design cannot isolate Security from Preserve or rule out all other causes of long calls. The deadline is specific to this workload.
 
 [Pair contrasts](../results/booking-replication/pairs.csv) · [Observed totals](../results/booking-replication/observed.csv) · [Formal decisions](../results/booking-replication/phases.csv) · [Controls and timing](../results/booking-replication/deployments.csv) · [Stack evidence](../results/booking-replication/stages.csv) · [Client lists and attempts](../results/booking-replication/clients.csv) · [Archive checksums](../results/booking-replication/SHA256SUMS)
+
+## Separate technical follow-up
+
+[Four new deployments](https://github.com/a-a-k/model-discovery-transfer/actions/runs/49515400632) · [Reconciliation](https://github.com/a-a-k/model-discovery-transfer/actions/runs/49520974816) · [Pairs](../results/booking-setup-followup/pairs.csv) · [Deployment records](../results/booking-setup-followup/deployments.csv) · [Checksums](../results/booking-setup-followup/SHA256SUMS)
+
+Both repeat pairs passed the control and timing checks. All four control windows had 115 timely and correct bookings. The contact failures did not recur on these fresh deployments. Their cause remains unknown.
+
+|Repeat|Timely correct bookings per 115 after withdrawal, original → bounded|Orders without timely confirmation, original → bounded|Post-exclusion losses, original → bounded|
+|---|---|---|---|
+|Early 3|7 → 104|104 → 4|83/83 → 0/82|
+|Late 5|68 → 104|16 → 3|6/10 → 0/4|
+
+Search losses were 3 of 460 on both early deployments and 2 versus 3 of 460 in the late pair. The repeated deployments are independent observations reported outside the primary test. They reinforce the observed direction of the booking effect while leaving the original decision unchanged.
+
+## What this establishes about PBS
+
+The discrepancy with the unchanged structural projection prompted a useful investigation. Network events, sampled stacks and SQL linked delayed confirmations to waits in a shared client pool. The connection timeout in two services reduced the persistence of this symptom in observed deployments. The external confirmation gap during withdrawal remains. Changing the application cannot establish accuracy of the old forecast for its original behavior. A matched direct test with the same observations would detect this gap too. The lead and independent skeptic retain NO-GO on a PBS advantage in accuracy or full cost. No comparative human or early stopping costs were measured. No upstream code was changed.

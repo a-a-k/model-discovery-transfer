@@ -4,7 +4,7 @@
 
 [Paired Train Ticket replication](protocol/booking-replication.md#primary-results) · [Graph by deployment pair](results/booking-replication/pairs.svg) · [Disaggregated outcomes](results/booking-replication/outcomes.csv)
 
-A two-second connection timeout reduced excess booking losses in nine of ten complete pairs, with one tie. After all three callers logged removal of the failed address, booking losses were 247/409 versus 0/406 for early refresh and 52/55 versus 0/55 for late refresh. Three setup failures left one pair incomplete in each phase. The registered confirmation criterion was not met.
+A two-second connection timeout reduced excess booking losses in nine of ten complete pairs, with one tie. After all three callers logged removal of the failed address, booking losses were 247/409 versus 0/406 for early refresh and 52/55 versus 0/55 for late refresh. Three setup failures left one pair incomplete in each phase. The registered confirmation criterion was not met. Both [separate technical repeats](protocol/booking-replication.md#separate-technical-follow-up) showed fewer booking losses with the patch.
 
 [Train Ticket booking investigation](protocol/booking-investigation.md#results-and-interpretation) · [Outcomes by deployment](results/booking-investigation/outcomes.csv) · [Candidate timeout patch](repair/bound-connect.patch)
 
