@@ -2,6 +2,10 @@
 
 ## Five-system replica withdrawal
 
+[Fineract health-check timing](protocol/bank-probe.md#results) · [Read and deposit counts](results/bank-probe/totals.csv) · [All 12 pairs](results/bank-probe/pairs.csv)
+
+All 24 Fineract deployments completed. With the 108 ms probe connection budget the gateway marked the stopped server down earlier in five of six pairs at each interval. In both exceptions the reference probe received a prompt connection error. Additional user losses fell in five of six pairs per interval. Neither comparison passed the decision rule. Some intact windows had substantial deposit timeouts. Sheaft was unchanged.
+
 [Train Ticket address refresh](protocol/booking-refresh.md#results) · [All 12 deployment pairs](results/booking-refresh/pairs.svg) · [Where the deadline expired](results/booking-refresh-audit/deadlines.csv)
 
 At fixed 191 ms connection timeouts, refreshing the Order list in Preserve every 2 seconds reduced selections of the removed replica in both timing groups. The change failed the booking criterion. Two deployments accounted for 221 late confirmations despite orders present in SQL. In 219 of these, the deadline passed between the return of security verification and the start of order creation. One additional deployment failed during preparation. The experiment does not establish the cause of the slowdown or a PBS advantage.

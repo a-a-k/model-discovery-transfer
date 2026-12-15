@@ -1,0 +1,3 @@
+profile,pairs,passing_pairs,wins,adjusted_p,reference_per_1000,short_per_1000,median_gain_per_1000,median_probe_saved_ms,median_down_saved_ms,strict
+regular,6,4,5,0.21875,11.633,-1.0,7.6,891.5,767.5895,False
+deadline,6,2,5,0.21875,20.067,1.267,18.3,1892.0,2020.217,False

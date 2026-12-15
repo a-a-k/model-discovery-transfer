@@ -1,0 +1,9 @@
+profile,arm,operation,complete_pairs,n,median_check,median_down_hi,control,losses,to_removed,after_down,unconfirmed,duplicates,control_crossing,unknown,bad_ack
+regular,reference,read-account,6,24000,1000.0,1397.272,0,309,307,0,0,0,1,0,0
+regular,reference,deposit,6,6000,1000.0,1397.272,0,40,40,0,0,0,4,0,0
+regular,short,read-account,6,24000,108.5,629.6825,6,158,154,0,0,0,3,0,0
+regular,short,deposit,6,6000,108.5,629.6825,203,21,21,0,0,0,1,0,0
+deadline,reference,read-account,6,24000,2000.5,3062.7574999999997,1,665,663,0,0,0,0,0,0
+deadline,reference,deposit,6,6000,2000.5,3062.7574999999997,160,98,98,0,0,0,0,0,0
+deadline,short,read-account,6,24000,108.5,1151.656,8,240,238,0,0,0,0,0,0
+deadline,short,deposit,6,6000,108.5,1151.656,228,34,33,0,0,0,0,0,0
