@@ -33,3 +33,32 @@ class Factor(unittest.TestCase):
             obj.follow(["logs","deployment/ts-security-service"],None)
         self.assertEqual(obj.events[token("customer")],[(99,"lookup","target_c")])
         self.assertEqual(obj.limit_log["ts-security-service"],{191})
+
+    def test_interaction(self):
+        from study.booking_factor_report import effects,contrast
+        d={("late","2",a):dict(excess=n,checks_ok=True,security_ms=24000,pre_lost=0,post_lost=n,
+                                extra_no_ack_order=0,extra_search_losses=0,late_create=0)
+           for a,n in zip(ARMS,[14,10,11,5])}
+        r=effects("late","2",d)
+        self.assertEqual([r[k] for k in ("security_effect","preserve_effect","interaction")],[5,4,2])
+        del d["late","2","security"]
+        self.assertFalse(effects("late","2",d)["complete"])
+        self.assertEqual(contrast("late","2",d,"neither","both")["reduction"],9)
+
+    def test_route_coverage_and_late_order(self):
+        from study.booking_factor_report import diagnose
+        r=dict(ack=False,match=True,stages=[[20,"lookup","target_c"],[2015,"create","begin"],
+                                          [2016,"create","target_a"]])
+        group=diagnose([r,dict(r,stages=[[0,"lookup","target_unknown"]])])
+        self.assertEqual(group["both_routes_observed"],1)
+        self.assertEqual(group["late_create_unconfirmed"],1)
+        self.assertEqual(group["either_to_removed"],1)
+        self.assertEqual(group["unconfirmed"],2)
+
+    def test_chart(self):
+        from xml.etree import ElementTree
+        from study.booking_factor_plot import render
+        chart=render({("early","1","both"):dict(post_lost=5,checks_ok=False)},191)
+        ElementTree.fromstring(chart)
+        self.assertIn("5*",chart)
+        self.assertIn("No measurement",chart)

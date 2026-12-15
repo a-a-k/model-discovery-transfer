@@ -27,8 +27,8 @@ PAIRS=tuple("123456")
 ARMS=("stock","bounded")
 
 
-def validate(d,phase,pair,lane,run=RUN,revision=REV):
-    arm=assignment(run,phase,lane,pair)
+def validate(d,phase,pair,lane,run=RUN,revision=REV,*,assigned=None):
+    arm=assigned or assignment(run,phase,lane,pair)
     if (d["run"],d["revision"],d["phase"],d["pair"],d["lane"],d["arm"],d["seat"],d["booking"],d["obi"])!=(
             run,revision,phase,pair,lane,arm,"short","regular",False):
         raise ValueError("Incorrect assignment")
@@ -152,7 +152,7 @@ def setup_summary(records,complete):
                 events=json.dumps(incidents,sort_keys=True))
 
 
-def collect(run,revision,cells,out):
+def collect(run,revision,cells,out,*,job_name="replicate",select=assignment,check_extra=None):
     folder=Path("inputs")/run
     out.mkdir(parents=True,exist_ok=True)
     subprocess.run(["gh","run","download",run,"-p","repeat-*","-D",str(folder)],check=True)
@@ -164,13 +164,13 @@ def collect(run,revision,cells,out):
     baseline=None
     for phase,pair,lane in cells:
         name=f"repeat-{pair}-{phase}-{lane}"
-        job=jobs[f"replicate ({pair}, {phase}, {lane})"]
-        arm=assignment(run,phase,lane,pair)
+        job=jobs[f"{job_name} ({pair}, {phase}, {lane})"]
+        arm=select(run,phase,lane,pair)
         ident=dict(phase=phase,pair=pair,arm=arm,lane=lane)
         seconds=(datetime.fromisoformat(job["completed_at"])-datetime.fromisoformat(job["started_at"])).total_seconds()
         durations.append(dict(**ident,id=job["id"],status=job["conclusion"],runner_seconds=seconds))
         path=folder/name/"clients.json"
-        if run==REPEAT:
+        if run==REPEAT or check_extra is not None:
             records=[json.loads(f.read_bytes()) for f in sorted(path.parent.glob("setup-*.json"))]
             summary=setup_summary(records,job["conclusion"]=="success")
             tables.setdefault("preparation",[]).append(dict(**ident,**summary))
@@ -184,13 +184,15 @@ def collect(run,revision,cells,out):
             continue
         payload=path.read_bytes()
         d=json.loads(payload)
-        validate(d,phase,pair,lane,run,revision)
+        validate(d,phase,pair,lane,run,revision,assigned=arm)
         build={k:(v["base"],v["before"],v["image"]) for k,v in d["build"].items()}
         if baseline is not None and build!=baseline:
             raise ValueError("Different input builds")
         baseline=build
         (out/(name+".json.gz")).write_bytes(gzip.compress(payload,mtime=0))
         summary=deployment(d)
+        if check_extra is not None:
+            check_extra(d,ident,summary,tables)
         summaries[phase,pair,arm]=summary
         tables["deployments"].append(dict(**ident,**summary))
         for key,fn in (("outcomes",outcomes),("stages",waiting),("clients",contacts)):
