@@ -34,6 +34,20 @@ public final class BookingProbe {
         }
         return read ? "read" : "other";
     }
+    // Installed after Spring Cloud has initialized the load-balancer interceptors.
+    public static void observeTarget(RestTemplate client, int timeout) {
+        System.out.println("BOOK_LIMIT "+timeout);
+        client.getInterceptors().add((request,body,execution)->{
+            String tag=active.get(Thread.currentThread());
+            if (tag!=null && !tag.endsWith(" verify")) {
+                System.out.println("BOOK_LIMIT "+timeout);
+                String host=request.getURI().getHost();
+                System.out.println("BOOK_EVENT "+System.currentTimeMillis()+" "+tag+
+                    " target_"+(host==null ? "unknown" : key(host)));
+            }
+            return execution.execute(request,body);
+        });
+    }
     public static RestTemplate attach(RestTemplate client) {
         String factory=client.getRequestFactory().getClass().getSimpleName();
         System.out.println("BOOK_FACTORY "+factory);

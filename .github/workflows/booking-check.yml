@@ -155,3 +155,28 @@ jobs:
           name: booking-early-audit
           path: publication/
           if-no-files-found: error
+
+  check-budget:
+    if: startsWith(github.event.head_commit.message, 'Check healthy booking budget')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      BOOKING_FACTOR: 'yes'
+      BOOKING_ARM: security
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.13'}
+      - run: |
+          source scripts/common.sh
+          python -m pip install -q requests==2.32.3
+          python -B -m unittest discover -s tests -p test_booking_factor.py
+          python -m study.booking_budget
+          checkout_subject train_ticket .run/train-ticket
+          python -m repair.build
+          cp .run/booking/build.json publication/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: budget-build
+          path: publication/

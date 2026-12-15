@@ -53,8 +53,13 @@ for service in ("security","preserve"):
     data[name]=dict(image=lock,jar=jar.name,base=digest(jar),source=file,before=digest(src),
                     http_libraries=[p.name for p in (work/"BOOT-INF/lib").glob("*http*")])
 run("git","-C",str(root),"apply","--check",str(Path("repair/bound-connect.patch").resolve()))
-for arm in ("stock","bounded"):
-    if arm=="bounded":
+factor=os.environ.get("BOOKING_FACTOR")=="yes"
+if factor:
+    from study.booking_factor import limits
+    selected=json.loads(Path("publication/budget.json").read_bytes())
+    deadlines=limits(os.environ["BOOKING_ARM"],selected["short_ms"])
+for arm in ([os.environ["BOOKING_ARM"]] if factor else ("stock","bounded")):
+    if arm=="bounded" or factor:
         run("git","-C",str(root),"apply",str(Path("repair/bound-connect.patch").resolve()))
     (out/arm).mkdir()
     for name,record in data.items():
@@ -62,6 +67,21 @@ for arm in ("stock","bounded"):
         work=Path(".run/classes")/service
         src=root/record["source"]
         text=src.read_text()
+        if factor:
+            timeout=deadlines[name]
+            record["connect_ms"]=timeout
+            if text.count("Duration.ofSeconds(2)")!=1:
+                raise ValueError("Unexpected patch")
+            text=text.replace("Duration.ofSeconds(2)",f"Duration.ofMillis({timeout})")
+            extra="""
+    @org.springframework.context.event.EventListener
+    public void studyObserver(org.springframework.boot.context.event.ApplicationReadyEvent event) {
+        org.springframework.web.client.RestTemplate client=event.getApplicationContext()
+            .getBean("restTemplate",org.springframework.web.client.RestTemplate.class);
+        studyprobe.BookingProbe.observeTarget(client,TIMEOUT);
+    }
+"""
+            text=text[:text.rindex("}")]+extra.replace("TIMEOUT",str(timeout))+"}"
         start=text.index("return builder")
         end=text.index(";",start)
         text=text[:start]+"return studyprobe.BookingProbe.attach("+text[start+7:end]+")"+text[end:]
@@ -72,8 +92,10 @@ for arm in ("stock","bounded"):
         run("javac","--release","8","-proc:none","-cp",str(work/"BOOT-INF/lib/*"),"-d",str(classes),
             "repair/BookingProbe.java",str(temp))
         binary=output("javap","-c",str(classes/service/(src.stem+".class")))
-        if ("setConnectTimeout" in binary)!=(arm=="bounded") or "BookingProbe.attach" not in binary:
+        if ("setConnectTimeout" in binary)!=(arm=="bounded" or factor) or "BookingProbe.attach" not in binary:
             raise RuntimeError("Client build mismatch")
+        if factor and ("Duration.ofMillis:" not in binary or f"long {timeout}l" not in binary or "studyObserver" not in binary):
+            raise RuntimeError("Timeout bytecode check failed")
         jar=out/record["jar"]
         target=out/arm/jar.name
         replacements={"BOOT-INF/classes/"+p.relative_to(classes).as_posix():p.read_bytes()
@@ -88,7 +110,7 @@ for arm in ("stock","bounded"):
             if z.testzip():
                 raise RuntimeError("Corrupt archive")
         record[arm]=digest(target)
-    if arm=="bounded":
+    if arm=="bounded" or factor:
         run("git","-C",str(root),"apply","-R",str(Path("repair/bound-connect.patch").resolve()))
 for name,d in data.items():
     (out/d["jar"]).unlink()
