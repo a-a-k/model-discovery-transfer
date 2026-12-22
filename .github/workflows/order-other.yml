@@ -1,0 +1,36 @@
+name: Prospective validation of Order Other
+on:
+  push:
+    branches: [study/order-other-validation]
+    paths: ['.github/workflows/order-other.yml', 'study/order_other.py']
+permissions: {contents: read}
+jobs:
+  measure:
+    if: startsWith(github.event.head_commit.message, 'Validate Order Other prospectively')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [pair-1-a, pair-1-b, pair-2-a, pair-2-b, pair-3-a, pair-3-b, pair-4-a, pair-4-b, pair-5-a, pair-5-b, pair-6-a, pair-6-b, mask-1, mask-2, mask-3, mask-4, mask-5, mask-6, mask-7, mask-8]
+    env:
+      TT_READY_TIMEOUT: 42m
+      BOOKING_FIXTURES: serial
+      CELL: ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.13'}
+      - name: Prepare and run the assigned deployment
+        run: |
+          python -m pip install -q pyyaml==6.0.2 requests==2.32.3
+          mkdir -p evidence
+          python -m unittest discover -s tests -p 'test_order_other.py'
+          timeout 345m python -u -m study.order_other "$CELL"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: validation-${{ matrix.id }}
+          path: publication/*.json
+          if-no-files-found: error

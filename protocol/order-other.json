@@ -1,0 +1,740 @@
+{
+  "salt": "STVR-20261222-order-other-v1",
+  "model": {
+    "frame": [
+      [
+        "nacos#1",
+        "nacos"
+      ],
+      [
+        "rabbitmq#1",
+        "rabbitmq"
+      ],
+      [
+        "ts-admin-basic-info-service#1",
+        "ts-admin-basic-info-service"
+      ],
+      [
+        "ts-admin-order-service#1",
+        "ts-admin-order-service"
+      ],
+      [
+        "ts-admin-route-service#1",
+        "ts-admin-route-service"
+      ],
+      [
+        "ts-admin-travel-service#1",
+        "ts-admin-travel-service"
+      ],
+      [
+        "ts-admin-user-service#1",
+        "ts-admin-user-service"
+      ],
+      [
+        "ts-assurance-service#1",
+        "ts-assurance-service"
+      ],
+      [
+        "ts-auth-service#1",
+        "ts-auth-service"
+      ],
+      [
+        "ts-avatar-service#1",
+        "ts-avatar-service"
+      ],
+      [
+        "ts-basic-service#1",
+        "ts-basic-service"
+      ],
+      [
+        "ts-cancel-service#1",
+        "ts-cancel-service"
+      ],
+      [
+        "ts-config-service#1",
+        "ts-config-service"
+      ],
+      [
+        "ts-consign-price-service#1",
+        "ts-consign-price-service"
+      ],
+      [
+        "ts-consign-service#1",
+        "ts-consign-service"
+      ],
+      [
+        "ts-contacts-service#1",
+        "ts-contacts-service"
+      ],
+      [
+        "ts-delivery-service#1",
+        "ts-delivery-service"
+      ],
+      [
+        "ts-execute-service#1",
+        "ts-execute-service"
+      ],
+      [
+        "ts-food-delivery-service#1",
+        "ts-food-delivery-service"
+      ],
+      [
+        "ts-food-service#1",
+        "ts-food-service"
+      ],
+      [
+        "ts-gateway-service#1",
+        "ts-gateway-service"
+      ],
+      [
+        "ts-inside-payment-service#1",
+        "ts-inside-payment-service"
+      ],
+      [
+        "ts-news-service#1",
+        "ts-news-service"
+      ],
+      [
+        "ts-notification-service#1",
+        "ts-notification-service"
+      ],
+      [
+        "ts-order-other-service#1",
+        "ts-order-other-service"
+      ],
+      [
+        "ts-order-service#1",
+        "ts-order-service"
+      ],
+      [
+        "ts-order-service#2",
+        "ts-order-service"
+      ],
+      [
+        "ts-order-service#3",
+        "ts-order-service"
+      ],
+      [
+        "ts-payment-service#1",
+        "ts-payment-service"
+      ],
+      [
+        "ts-preserve-other-service#1",
+        "ts-preserve-other-service"
+      ],
+      [
+        "ts-preserve-service#1",
+        "ts-preserve-service"
+      ],
+      [
+        "ts-price-service#1",
+        "ts-price-service"
+      ],
+      [
+        "ts-rebook-service#1",
+        "ts-rebook-service"
+      ],
+      [
+        "ts-route-plan-service#1",
+        "ts-route-plan-service"
+      ],
+      [
+        "ts-route-service#1",
+        "ts-route-service"
+      ],
+      [
+        "ts-seat-service#1",
+        "ts-seat-service"
+      ],
+      [
+        "ts-security-service#1",
+        "ts-security-service"
+      ],
+      [
+        "ts-station-food-service#1",
+        "ts-station-food-service"
+      ],
+      [
+        "ts-station-service#1",
+        "ts-station-service"
+      ],
+      [
+        "ts-ticket-office-service#1",
+        "ts-ticket-office-service"
+      ],
+      [
+        "ts-train-food-service#1",
+        "ts-train-food-service"
+      ],
+      [
+        "ts-train-service#1",
+        "ts-train-service"
+      ],
+      [
+        "ts-travel-plan-service#1",
+        "ts-travel-plan-service"
+      ],
+      [
+        "ts-travel-service#1",
+        "ts-travel-service"
+      ],
+      [
+        "ts-travel2-service#1",
+        "ts-travel2-service"
+      ],
+      [
+        "ts-ui-dashboard#1",
+        "ts-ui-dashboard"
+      ],
+      [
+        "ts-user-service#1",
+        "ts-user-service"
+      ],
+      [
+        "ts-verification-code-service#1",
+        "ts-verification-code-service"
+      ],
+      [
+        "ts-voucher-service#1",
+        "ts-voucher-service"
+      ],
+      [
+        "ts-wait-order-service#1",
+        "ts-wait-order-service"
+      ],
+      [
+        "tsdb#1",
+        "tsdb"
+      ]
+    ],
+    "source": "4e127525575d3e6261716a9644327bc1c9a2b872",
+    "artifact_sha256": "a6005f74312509b481f14a3c1f6b6dd11e8e1a45b85b25a7202ecedca61000f6",
+    "operations": {
+      "search": {
+        "predicate": {
+          "type": "edge_aware",
+          "entry_service": "ts-gateway-service",
+          "mandatory_targets": [
+            "ts-travel-service",
+            "ts-basic-service",
+            "ts-station-service",
+            "ts-train-service",
+            "ts-route-service",
+            "ts-price-service",
+            "ts-seat-service",
+            "ts-order-service",
+            "ts-config-service",
+            "tsdb"
+          ],
+          "edge_modes": [
+            "sync"
+          ]
+        },
+        "edges": [
+          [
+            "ts-basic-service",
+            "ts-price-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-route-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-station-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-train-service"
+          ],
+          [
+            "ts-config-service",
+            "tsdb"
+          ],
+          [
+            "ts-gateway-service",
+            "ts-travel-service"
+          ],
+          [
+            "ts-order-service",
+            "tsdb"
+          ],
+          [
+            "ts-price-service",
+            "tsdb"
+          ],
+          [
+            "ts-route-service",
+            "tsdb"
+          ],
+          [
+            "ts-seat-service",
+            "ts-config-service"
+          ],
+          [
+            "ts-seat-service",
+            "ts-order-service"
+          ],
+          [
+            "ts-station-service",
+            "tsdb"
+          ],
+          [
+            "ts-train-service",
+            "tsdb"
+          ],
+          [
+            "ts-travel-service",
+            "ts-basic-service"
+          ],
+          [
+            "ts-travel-service",
+            "ts-seat-service"
+          ],
+          [
+            "ts-travel-service",
+            "tsdb"
+          ]
+        ],
+        "groups": {
+          "native": 460,
+          "obi": 437
+        },
+        "native_reached": [
+          "ts-gateway-service"
+        ],
+        "mysql_callers": 7
+      },
+      "reserve": {
+        "predicate": {
+          "type": "edge_aware",
+          "entry_service": "ts-gateway-service",
+          "mandatory_targets": [
+            "ts-preserve-service",
+            "ts-security-service",
+            "ts-contacts-service",
+            "ts-order-service",
+            "ts-user-service",
+            "ts-travel-service",
+            "ts-basic-service",
+            "ts-station-service",
+            "ts-train-service",
+            "ts-route-service",
+            "ts-price-service",
+            "ts-seat-service",
+            "ts-config-service",
+            "tsdb"
+          ],
+          "edge_modes": [
+            "sync"
+          ]
+        },
+        "edges": [
+          [
+            "ts-basic-service",
+            "ts-price-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-route-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-station-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-train-service"
+          ],
+          [
+            "ts-config-service",
+            "tsdb"
+          ],
+          [
+            "ts-contacts-service",
+            "tsdb"
+          ],
+          [
+            "ts-gateway-service",
+            "ts-preserve-service"
+          ],
+          [
+            "ts-order-other-service",
+            "tsdb"
+          ],
+          [
+            "ts-order-service",
+            "tsdb"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-basic-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-contacts-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-order-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-seat-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-security-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-travel-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-user-service"
+          ],
+          [
+            "ts-price-service",
+            "tsdb"
+          ],
+          [
+            "ts-route-service",
+            "tsdb"
+          ],
+          [
+            "ts-seat-service",
+            "ts-config-service"
+          ],
+          [
+            "ts-seat-service",
+            "ts-order-service"
+          ],
+          [
+            "ts-security-service",
+            "ts-order-other-service"
+          ],
+          [
+            "ts-security-service",
+            "ts-order-service"
+          ],
+          [
+            "ts-security-service",
+            "tsdb"
+          ],
+          [
+            "ts-station-service",
+            "tsdb"
+          ],
+          [
+            "ts-train-service",
+            "tsdb"
+          ],
+          [
+            "ts-travel-service",
+            "ts-basic-service"
+          ],
+          [
+            "ts-travel-service",
+            "ts-seat-service"
+          ],
+          [
+            "ts-travel-service",
+            "tsdb"
+          ],
+          [
+            "ts-user-service",
+            "tsdb"
+          ]
+        ],
+        "groups": {
+          "native": 115,
+          "obi": 108
+        },
+        "native_reached": [
+          "ts-gateway-service"
+        ],
+        "mysql_callers": 11
+      }
+    }
+  },
+  "excluded": 6252,
+  "excluded_disagreements": 138,
+  "numerator": 376326,
+  "denominator": 18003208,
+  "cells": [
+    {
+      "id": "pair-1-a",
+      "seed": 1,
+      "stopped": [
+        "ts-order-other-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "pair-1-b",
+      "seed": 1,
+      "stopped": [],
+      "prediction": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "pair-2-a",
+      "seed": 2,
+      "stopped": [],
+      "prediction": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "pair-2-b",
+      "seed": 2,
+      "stopped": [
+        "ts-order-other-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "pair-3-a",
+      "seed": 3,
+      "stopped": [
+        "ts-order-other-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "pair-3-b",
+      "seed": 3,
+      "stopped": [],
+      "prediction": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "pair-4-a",
+      "seed": 4,
+      "stopped": [
+        "ts-order-other-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "pair-4-b",
+      "seed": 4,
+      "stopped": [],
+      "prediction": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "pair-5-a",
+      "seed": 5,
+      "stopped": [],
+      "prediction": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "pair-5-b",
+      "seed": 5,
+      "stopped": [
+        "ts-order-other-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "pair-6-a",
+      "seed": 6,
+      "stopped": [],
+      "prediction": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "pair-6-b",
+      "seed": 6,
+      "stopped": [
+        "ts-order-other-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "mask-1",
+      "seed": 101,
+      "stopped": [
+        "ts-admin-user-service#1",
+        "ts-consign-service#1",
+        "ts-food-delivery-service#1",
+        "ts-order-other-service#1",
+        "ts-travel2-service#1",
+        "ts-wait-order-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "mask-2",
+      "seed": 102,
+      "stopped": [
+        "ts-admin-route-service#1",
+        "ts-admin-user-service#1",
+        "ts-inside-payment-service#1",
+        "ts-order-other-service#1",
+        "ts-order-service#2",
+        "ts-ticket-office-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "mask-3",
+      "seed": 103,
+      "stopped": [
+        "ts-cancel-service#1",
+        "ts-order-other-service#1",
+        "ts-payment-service#1",
+        "ts-preserve-other-service#1",
+        "ts-train-food-service#1",
+        "ts-wait-order-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "mask-4",
+      "seed": 104,
+      "stopped": [
+        "ts-news-service#1",
+        "ts-notification-service#1",
+        "ts-order-other-service#1",
+        "ts-order-service#3",
+        "ts-route-plan-service#1",
+        "ts-voucher-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "mask-5",
+      "seed": 105,
+      "stopped": [
+        "ts-admin-basic-info-service#1",
+        "ts-admin-order-service#1",
+        "ts-news-service#1",
+        "ts-order-other-service#1",
+        "ts-travel-plan-service#1",
+        "ts-verification-code-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "mask-6",
+      "seed": 106,
+      "stopped": [
+        "ts-auth-service#1",
+        "ts-food-delivery-service#1",
+        "ts-inside-payment-service#1",
+        "ts-order-other-service#1",
+        "ts-station-food-service#1",
+        "ts-train-food-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "mask-7",
+      "seed": 107,
+      "stopped": [
+        "rabbitmq#1",
+        "ts-admin-user-service#1",
+        "ts-assurance-service#1",
+        "ts-avatar-service#1",
+        "ts-delivery-service#1",
+        "ts-order-other-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "mask-8",
+      "seed": 108,
+      "stopped": [
+        "nacos#1",
+        "ts-admin-route-service#1",
+        "ts-order-other-service#1",
+        "ts-order-service#3",
+        "ts-ticket-office-service#1",
+        "ts-verification-code-service#1"
+      ],
+      "prediction": [
+        1,
+        1,
+        0
+      ]
+    }
+  ],
+  "inputs": {
+    "windows.csv.gz": "1cf21decba753b11036cffd68154c331c40f2b852ce804d0352af14dfc17742e",
+    "results.json": "be494261e564ff60ce874fb02861efaa83a2bff91dfea02046a3e5e1abb40637",
+    "models.json": "2cef3d235b6bf55b617d85f53442fc9cb6449fbee377263e4da20e40d348a970"
+  }
+}
