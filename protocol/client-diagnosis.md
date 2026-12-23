@@ -1,6 +1,6 @@
 # Client routing diagnosis · 14 December 2026
 
-The investigator and independent skeptic agree on NO-GO for a new research PoC or mass experiment on the present evidence. The original criterion remains better external accuracy at comparable total cost, or equivalent useful accuracy at lower total cost. Under monotone address removal with fatal stale calls the joint distribution of the client update times evaluated at the first contacts gives the same answer as cached direct evaluation. Even correlated phases and the HAProxy check duration do not break this equivalence. Both methods would need the same semantic information, preparation, measurements and allowance for early stopping. No new model, method comparison or claim of practical benefit is authorized by this diagnostic.
+Under monotone address removal with fatal stale calls the joint distribution of the client update times evaluated at the first contacts gives the same answer as cached direct evaluation. Even correlated phases and the HAProxy check duration do not break this equivalence. Both methods would need the same semantic information, preparation, measurements and allowance for early stopping. These measurements cover client routing only.
 
 ## Diagnostic question
 
@@ -62,7 +62,7 @@ For 2 s / 30 s, 108 of the 109 failed reservations timed out. The delayed SQL au
 
 ### Decision
 
-The investigator and skeptic retain NO-GO on a large series and the original superiority claim. The operational corrections required of future modeling are to separate registry membership, client selection, connections still in progress and the client's deadline from the committed effect. The existing M3 estimates are unchanged. No new simulator or fitted per-client probabilities were derived from these four outcomes. A direct state machine using the same state, caching and stopping can reproduce identical transitions. Neither accuracy nor cost superiority over it follows from these measurements.
+The operational corrections required of future modeling are to separate registry membership, client selection, connections still in progress and the client's deadline from the committed effect. The existing M3 estimates are unchanged. No new simulator or fitted per-client probabilities were derived from these four outcomes. A direct state machine using the same state, caching and stopping can reproduce identical transitions. Neither accuracy nor cost superiority over it follows from these measurements.
 
 The unresolved mechanism is why later reservations stall on one deployment while search continues. A targeted check would need time-aligned client pool occupancy, time waiting to acquire a connection and request progress at Security and Preserve, with the same semantics available to direct evaluation. Application payloads and personal data are unnecessary for these measurements.
 

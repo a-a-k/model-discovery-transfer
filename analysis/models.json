@@ -1,0 +1,1398 @@
+{
+  "fineract-r1-model": {
+    "frame": [
+      [
+        "api1",
+        "fineract"
+      ],
+      [
+        "db",
+        "db"
+      ],
+      [
+        "gateway",
+        "gateway"
+      ]
+    ],
+    "source": "575e1573c26463988fb44c9d7244fae81dbc2c27",
+    "artifact_sha256": "3997b9d3b14ee5c83cef5d03a9d2054d2375c45d9adc6c1c8efa19d463fd8c96",
+    "operations": {
+      "read-account": {
+        "predicate": {
+          "type": "edge_aware",
+          "entry_service": "gateway",
+          "mandatory_targets": [
+            "fineract",
+            "db"
+          ],
+          "edge_modes": [
+            "sync"
+          ]
+        },
+        "edges": [
+          [
+            "fineract",
+            "db"
+          ],
+          [
+            "gateway",
+            "fineract"
+          ]
+        ],
+        "groups": {
+          "obi": 3948
+        },
+        "native_reached": [],
+        "mysql_callers": 0,
+        "forecast": {
+          "healthy": {
+            "availability": 1,
+            "harm_per_1000": 0,
+            "status": "forecast",
+            "estimator": "independent_replica",
+            "trials": 1
+          },
+          "k1": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k2": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k3": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          }
+        }
+      },
+      "deposit": {
+        "predicate": {
+          "type": "edge_aware",
+          "entry_service": "gateway",
+          "mandatory_targets": [
+            "fineract",
+            "db"
+          ],
+          "edge_modes": [
+            "sync"
+          ]
+        },
+        "edges": [
+          [
+            "fineract",
+            "db"
+          ],
+          [
+            "gateway",
+            "fineract"
+          ]
+        ],
+        "groups": {
+          "obi": 990
+        },
+        "native_reached": [],
+        "mysql_callers": 0,
+        "forecast": {
+          "healthy": {
+            "availability": 1,
+            "harm_per_1000": 0,
+            "status": "forecast",
+            "estimator": "independent_replica",
+            "trials": 1
+          },
+          "k1": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k2": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k3": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          }
+        }
+      }
+    }
+  },
+  "fineract-r3-model": {
+    "frame": [
+      [
+        "api1",
+        "fineract"
+      ],
+      [
+        "api2",
+        "fineract"
+      ],
+      [
+        "api3",
+        "fineract"
+      ],
+      [
+        "db",
+        "db"
+      ],
+      [
+        "gateway",
+        "gateway"
+      ]
+    ],
+    "source": "575e1573c26463988fb44c9d7244fae81dbc2c27",
+    "artifact_sha256": "6ae0de4866a408541a6aeaef6512c826cdafa577201a56da24e11902984dc1b2",
+    "operations": {
+      "read-account": {
+        "predicate": {
+          "type": "edge_aware",
+          "entry_service": "gateway",
+          "mandatory_targets": [
+            "fineract",
+            "db"
+          ],
+          "edge_modes": [
+            "sync"
+          ]
+        },
+        "edges": [
+          [
+            "fineract",
+            "db"
+          ],
+          [
+            "gateway",
+            "fineract"
+          ]
+        ],
+        "groups": {
+          "obi": 3792
+        },
+        "native_reached": [],
+        "mysql_callers": 0,
+        "forecast": {
+          "healthy": {
+            "availability": 1,
+            "harm_per_1000": 0,
+            "status": "forecast",
+            "estimator": "independent_replica",
+            "trials": 1
+          },
+          "k1": {
+            "availability": 0.6010288888888888,
+            "harm_per_1000": 398.97111111111116,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k2": {
+            "availability": 0.2998488888888889,
+            "harm_per_1000": 700.1511111111112,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k3": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k4": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k5": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          }
+        }
+      },
+      "deposit": {
+        "predicate": {
+          "type": "edge_aware",
+          "entry_service": "gateway",
+          "mandatory_targets": [
+            "fineract",
+            "db"
+          ],
+          "edge_modes": [
+            "sync"
+          ]
+        },
+        "edges": [
+          [
+            "fineract",
+            "db"
+          ],
+          [
+            "gateway",
+            "fineract"
+          ]
+        ],
+        "groups": {
+          "obi": 949
+        },
+        "native_reached": [],
+        "mysql_callers": 0,
+        "forecast": {
+          "healthy": {
+            "availability": 1,
+            "harm_per_1000": 0,
+            "status": "forecast",
+            "estimator": "independent_replica",
+            "trials": 1
+          },
+          "k1": {
+            "availability": 0.6010288888888888,
+            "harm_per_1000": 398.97111111111116,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k2": {
+            "availability": 0.2998488888888889,
+            "harm_per_1000": 700.1511111111112,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k3": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k4": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k5": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          }
+        }
+      }
+    }
+  },
+  "train-ticket-r1-model": {
+    "frame": [
+      [
+        "nacos#1",
+        "nacos"
+      ],
+      [
+        "rabbitmq#1",
+        "rabbitmq"
+      ],
+      [
+        "ts-admin-basic-info-service#1",
+        "ts-admin-basic-info-service"
+      ],
+      [
+        "ts-admin-order-service#1",
+        "ts-admin-order-service"
+      ],
+      [
+        "ts-admin-route-service#1",
+        "ts-admin-route-service"
+      ],
+      [
+        "ts-admin-travel-service#1",
+        "ts-admin-travel-service"
+      ],
+      [
+        "ts-admin-user-service#1",
+        "ts-admin-user-service"
+      ],
+      [
+        "ts-assurance-service#1",
+        "ts-assurance-service"
+      ],
+      [
+        "ts-auth-service#1",
+        "ts-auth-service"
+      ],
+      [
+        "ts-avatar-service#1",
+        "ts-avatar-service"
+      ],
+      [
+        "ts-basic-service#1",
+        "ts-basic-service"
+      ],
+      [
+        "ts-cancel-service#1",
+        "ts-cancel-service"
+      ],
+      [
+        "ts-config-service#1",
+        "ts-config-service"
+      ],
+      [
+        "ts-consign-price-service#1",
+        "ts-consign-price-service"
+      ],
+      [
+        "ts-consign-service#1",
+        "ts-consign-service"
+      ],
+      [
+        "ts-contacts-service#1",
+        "ts-contacts-service"
+      ],
+      [
+        "ts-delivery-service#1",
+        "ts-delivery-service"
+      ],
+      [
+        "ts-execute-service#1",
+        "ts-execute-service"
+      ],
+      [
+        "ts-food-delivery-service#1",
+        "ts-food-delivery-service"
+      ],
+      [
+        "ts-food-service#1",
+        "ts-food-service"
+      ],
+      [
+        "ts-gateway-service#1",
+        "ts-gateway-service"
+      ],
+      [
+        "ts-inside-payment-service#1",
+        "ts-inside-payment-service"
+      ],
+      [
+        "ts-news-service#1",
+        "ts-news-service"
+      ],
+      [
+        "ts-notification-service#1",
+        "ts-notification-service"
+      ],
+      [
+        "ts-order-other-service#1",
+        "ts-order-other-service"
+      ],
+      [
+        "ts-order-service#1",
+        "ts-order-service"
+      ],
+      [
+        "ts-payment-service#1",
+        "ts-payment-service"
+      ],
+      [
+        "ts-preserve-other-service#1",
+        "ts-preserve-other-service"
+      ],
+      [
+        "ts-preserve-service#1",
+        "ts-preserve-service"
+      ],
+      [
+        "ts-price-service#1",
+        "ts-price-service"
+      ],
+      [
+        "ts-rebook-service#1",
+        "ts-rebook-service"
+      ],
+      [
+        "ts-route-plan-service#1",
+        "ts-route-plan-service"
+      ],
+      [
+        "ts-route-service#1",
+        "ts-route-service"
+      ],
+      [
+        "ts-seat-service#1",
+        "ts-seat-service"
+      ],
+      [
+        "ts-security-service#1",
+        "ts-security-service"
+      ],
+      [
+        "ts-station-food-service#1",
+        "ts-station-food-service"
+      ],
+      [
+        "ts-station-service#1",
+        "ts-station-service"
+      ],
+      [
+        "ts-ticket-office-service#1",
+        "ts-ticket-office-service"
+      ],
+      [
+        "ts-train-food-service#1",
+        "ts-train-food-service"
+      ],
+      [
+        "ts-train-service#1",
+        "ts-train-service"
+      ],
+      [
+        "ts-travel-plan-service#1",
+        "ts-travel-plan-service"
+      ],
+      [
+        "ts-travel-service#1",
+        "ts-travel-service"
+      ],
+      [
+        "ts-travel2-service#1",
+        "ts-travel2-service"
+      ],
+      [
+        "ts-ui-dashboard#1",
+        "ts-ui-dashboard"
+      ],
+      [
+        "ts-user-service#1",
+        "ts-user-service"
+      ],
+      [
+        "ts-verification-code-service#1",
+        "ts-verification-code-service"
+      ],
+      [
+        "ts-voucher-service#1",
+        "ts-voucher-service"
+      ],
+      [
+        "ts-wait-order-service#1",
+        "ts-wait-order-service"
+      ],
+      [
+        "tsdb#1",
+        "tsdb"
+      ]
+    ],
+    "source": "4e127525575d3e6261716a9644327bc1c9a2b872",
+    "artifact_sha256": "a6b2359ab8e9e3d3a255c718301abb5cfbc4a2d9303b2b25b74e745865d8c238",
+    "operations": {
+      "search": {
+        "predicate": {
+          "type": "edge_aware",
+          "entry_service": "ts-gateway-service",
+          "mandatory_targets": [
+            "ts-travel-service",
+            "ts-basic-service",
+            "ts-station-service",
+            "ts-train-service",
+            "ts-route-service",
+            "ts-price-service",
+            "ts-seat-service",
+            "ts-order-service",
+            "ts-config-service",
+            "tsdb"
+          ],
+          "edge_modes": [
+            "sync"
+          ]
+        },
+        "edges": [
+          [
+            "ts-basic-service",
+            "ts-price-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-route-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-station-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-train-service"
+          ],
+          [
+            "ts-config-service",
+            "tsdb"
+          ],
+          [
+            "ts-gateway-service",
+            "ts-travel-service"
+          ],
+          [
+            "ts-order-service",
+            "tsdb"
+          ],
+          [
+            "ts-price-service",
+            "tsdb"
+          ],
+          [
+            "ts-route-service",
+            "tsdb"
+          ],
+          [
+            "ts-seat-service",
+            "ts-config-service"
+          ],
+          [
+            "ts-seat-service",
+            "ts-order-service"
+          ],
+          [
+            "ts-station-service",
+            "tsdb"
+          ],
+          [
+            "ts-train-service",
+            "tsdb"
+          ],
+          [
+            "ts-travel-service",
+            "ts-basic-service"
+          ],
+          [
+            "ts-travel-service",
+            "ts-seat-service"
+          ],
+          [
+            "ts-travel-service",
+            "tsdb"
+          ]
+        ],
+        "groups": {
+          "native": 460,
+          "obi": 443
+        },
+        "native_reached": [
+          "ts-gateway-service"
+        ],
+        "mysql_callers": 7,
+        "forecast": {
+          "healthy": {
+            "availability": 1,
+            "harm_per_1000": 0,
+            "status": "forecast",
+            "estimator": "independent_replica",
+            "trials": 1
+          },
+          "k5": {
+            "availability": 0.2634522222222222,
+            "harm_per_1000": 736.5477777777778,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k15": {
+            "availability": 0.00967,
+            "harm_per_1000": 990.33,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k25": {
+            "availability": 8.777777777777778e-05,
+            "harm_per_1000": 999.9122222222222,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k35": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k45": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          }
+        }
+      },
+      "reserve": {
+        "predicate": {
+          "type": "edge_aware",
+          "entry_service": "ts-gateway-service",
+          "mandatory_targets": [
+            "ts-preserve-service",
+            "ts-security-service",
+            "ts-contacts-service",
+            "ts-order-service",
+            "ts-user-service",
+            "ts-travel-service",
+            "ts-basic-service",
+            "ts-station-service",
+            "ts-train-service",
+            "ts-route-service",
+            "ts-price-service",
+            "ts-seat-service",
+            "ts-config-service",
+            "tsdb"
+          ],
+          "edge_modes": [
+            "sync"
+          ]
+        },
+        "edges": [
+          [
+            "ts-basic-service",
+            "ts-price-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-route-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-station-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-train-service"
+          ],
+          [
+            "ts-config-service",
+            "tsdb"
+          ],
+          [
+            "ts-contacts-service",
+            "tsdb"
+          ],
+          [
+            "ts-gateway-service",
+            "ts-preserve-service"
+          ],
+          [
+            "ts-gateway-service",
+            "ts-seat-service"
+          ],
+          [
+            "ts-order-other-service",
+            "tsdb"
+          ],
+          [
+            "ts-order-service",
+            "tsdb"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-basic-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-contacts-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-order-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-seat-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-security-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-travel-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-user-service"
+          ],
+          [
+            "ts-price-service",
+            "tsdb"
+          ],
+          [
+            "ts-route-service",
+            "tsdb"
+          ],
+          [
+            "ts-seat-service",
+            "ts-config-service"
+          ],
+          [
+            "ts-seat-service",
+            "ts-order-service"
+          ],
+          [
+            "ts-security-service",
+            "ts-order-other-service"
+          ],
+          [
+            "ts-security-service",
+            "ts-order-service"
+          ],
+          [
+            "ts-security-service",
+            "tsdb"
+          ],
+          [
+            "ts-station-service",
+            "tsdb"
+          ],
+          [
+            "ts-train-service",
+            "tsdb"
+          ],
+          [
+            "ts-travel-service",
+            "ts-basic-service"
+          ],
+          [
+            "ts-travel-service",
+            "ts-seat-service"
+          ],
+          [
+            "ts-travel-service",
+            "tsdb"
+          ],
+          [
+            "ts-user-service",
+            "tsdb"
+          ]
+        ],
+        "groups": {
+          "native": 115,
+          "obi": 110
+        },
+        "native_reached": [
+          "ts-gateway-service"
+        ],
+        "mysql_callers": 11,
+        "forecast": {
+          "healthy": {
+            "availability": 1,
+            "harm_per_1000": 0,
+            "status": "forecast",
+            "estimator": "independent_replica",
+            "trials": 1
+          },
+          "k5": {
+            "availability": 0.14577,
+            "harm_per_1000": 854.23,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k15": {
+            "availability": 0.001238888888888889,
+            "harm_per_1000": 998.7611111111111,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k25": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k35": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k45": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          }
+        }
+      }
+    }
+  },
+  "train-ticket-r3-model": {
+    "frame": [
+      [
+        "nacos#1",
+        "nacos"
+      ],
+      [
+        "rabbitmq#1",
+        "rabbitmq"
+      ],
+      [
+        "ts-admin-basic-info-service#1",
+        "ts-admin-basic-info-service"
+      ],
+      [
+        "ts-admin-order-service#1",
+        "ts-admin-order-service"
+      ],
+      [
+        "ts-admin-route-service#1",
+        "ts-admin-route-service"
+      ],
+      [
+        "ts-admin-travel-service#1",
+        "ts-admin-travel-service"
+      ],
+      [
+        "ts-admin-user-service#1",
+        "ts-admin-user-service"
+      ],
+      [
+        "ts-assurance-service#1",
+        "ts-assurance-service"
+      ],
+      [
+        "ts-auth-service#1",
+        "ts-auth-service"
+      ],
+      [
+        "ts-avatar-service#1",
+        "ts-avatar-service"
+      ],
+      [
+        "ts-basic-service#1",
+        "ts-basic-service"
+      ],
+      [
+        "ts-cancel-service#1",
+        "ts-cancel-service"
+      ],
+      [
+        "ts-config-service#1",
+        "ts-config-service"
+      ],
+      [
+        "ts-consign-price-service#1",
+        "ts-consign-price-service"
+      ],
+      [
+        "ts-consign-service#1",
+        "ts-consign-service"
+      ],
+      [
+        "ts-contacts-service#1",
+        "ts-contacts-service"
+      ],
+      [
+        "ts-delivery-service#1",
+        "ts-delivery-service"
+      ],
+      [
+        "ts-execute-service#1",
+        "ts-execute-service"
+      ],
+      [
+        "ts-food-delivery-service#1",
+        "ts-food-delivery-service"
+      ],
+      [
+        "ts-food-service#1",
+        "ts-food-service"
+      ],
+      [
+        "ts-gateway-service#1",
+        "ts-gateway-service"
+      ],
+      [
+        "ts-inside-payment-service#1",
+        "ts-inside-payment-service"
+      ],
+      [
+        "ts-news-service#1",
+        "ts-news-service"
+      ],
+      [
+        "ts-notification-service#1",
+        "ts-notification-service"
+      ],
+      [
+        "ts-order-other-service#1",
+        "ts-order-other-service"
+      ],
+      [
+        "ts-order-service#1",
+        "ts-order-service"
+      ],
+      [
+        "ts-order-service#2",
+        "ts-order-service"
+      ],
+      [
+        "ts-order-service#3",
+        "ts-order-service"
+      ],
+      [
+        "ts-payment-service#1",
+        "ts-payment-service"
+      ],
+      [
+        "ts-preserve-other-service#1",
+        "ts-preserve-other-service"
+      ],
+      [
+        "ts-preserve-service#1",
+        "ts-preserve-service"
+      ],
+      [
+        "ts-price-service#1",
+        "ts-price-service"
+      ],
+      [
+        "ts-rebook-service#1",
+        "ts-rebook-service"
+      ],
+      [
+        "ts-route-plan-service#1",
+        "ts-route-plan-service"
+      ],
+      [
+        "ts-route-service#1",
+        "ts-route-service"
+      ],
+      [
+        "ts-seat-service#1",
+        "ts-seat-service"
+      ],
+      [
+        "ts-security-service#1",
+        "ts-security-service"
+      ],
+      [
+        "ts-station-food-service#1",
+        "ts-station-food-service"
+      ],
+      [
+        "ts-station-service#1",
+        "ts-station-service"
+      ],
+      [
+        "ts-ticket-office-service#1",
+        "ts-ticket-office-service"
+      ],
+      [
+        "ts-train-food-service#1",
+        "ts-train-food-service"
+      ],
+      [
+        "ts-train-service#1",
+        "ts-train-service"
+      ],
+      [
+        "ts-travel-plan-service#1",
+        "ts-travel-plan-service"
+      ],
+      [
+        "ts-travel-service#1",
+        "ts-travel-service"
+      ],
+      [
+        "ts-travel2-service#1",
+        "ts-travel2-service"
+      ],
+      [
+        "ts-ui-dashboard#1",
+        "ts-ui-dashboard"
+      ],
+      [
+        "ts-user-service#1",
+        "ts-user-service"
+      ],
+      [
+        "ts-verification-code-service#1",
+        "ts-verification-code-service"
+      ],
+      [
+        "ts-voucher-service#1",
+        "ts-voucher-service"
+      ],
+      [
+        "ts-wait-order-service#1",
+        "ts-wait-order-service"
+      ],
+      [
+        "tsdb#1",
+        "tsdb"
+      ]
+    ],
+    "source": "4e127525575d3e6261716a9644327bc1c9a2b872",
+    "artifact_sha256": "a6005f74312509b481f14a3c1f6b6dd11e8e1a45b85b25a7202ecedca61000f6",
+    "operations": {
+      "search": {
+        "predicate": {
+          "type": "edge_aware",
+          "entry_service": "ts-gateway-service",
+          "mandatory_targets": [
+            "ts-travel-service",
+            "ts-basic-service",
+            "ts-station-service",
+            "ts-train-service",
+            "ts-route-service",
+            "ts-price-service",
+            "ts-seat-service",
+            "ts-order-service",
+            "ts-config-service",
+            "tsdb"
+          ],
+          "edge_modes": [
+            "sync"
+          ]
+        },
+        "edges": [
+          [
+            "ts-basic-service",
+            "ts-price-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-route-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-station-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-train-service"
+          ],
+          [
+            "ts-config-service",
+            "tsdb"
+          ],
+          [
+            "ts-gateway-service",
+            "ts-travel-service"
+          ],
+          [
+            "ts-order-service",
+            "tsdb"
+          ],
+          [
+            "ts-price-service",
+            "tsdb"
+          ],
+          [
+            "ts-route-service",
+            "tsdb"
+          ],
+          [
+            "ts-seat-service",
+            "ts-config-service"
+          ],
+          [
+            "ts-seat-service",
+            "ts-order-service"
+          ],
+          [
+            "ts-station-service",
+            "tsdb"
+          ],
+          [
+            "ts-train-service",
+            "tsdb"
+          ],
+          [
+            "ts-travel-service",
+            "ts-basic-service"
+          ],
+          [
+            "ts-travel-service",
+            "ts-seat-service"
+          ],
+          [
+            "ts-travel-service",
+            "tsdb"
+          ]
+        ],
+        "groups": {
+          "native": 460,
+          "obi": 437
+        },
+        "native_reached": [
+          "ts-gateway-service"
+        ],
+        "mysql_callers": 7,
+        "forecast": {
+          "healthy": {
+            "availability": 1,
+            "harm_per_1000": 0,
+            "status": "forecast",
+            "estimator": "independent_replica",
+            "trials": 1
+          },
+          "k6": {
+            "availability": 0.24970222222222221,
+            "harm_per_1000": 750.2977777777777,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k16": {
+            "availability": 0.01372,
+            "harm_per_1000": 986.2800000000001,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k26": {
+            "availability": 0.00017,
+            "harm_per_1000": 999.83,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k36": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k46": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          }
+        }
+      },
+      "reserve": {
+        "predicate": {
+          "type": "edge_aware",
+          "entry_service": "ts-gateway-service",
+          "mandatory_targets": [
+            "ts-preserve-service",
+            "ts-security-service",
+            "ts-contacts-service",
+            "ts-order-service",
+            "ts-user-service",
+            "ts-travel-service",
+            "ts-basic-service",
+            "ts-station-service",
+            "ts-train-service",
+            "ts-route-service",
+            "ts-price-service",
+            "ts-seat-service",
+            "ts-config-service",
+            "tsdb"
+          ],
+          "edge_modes": [
+            "sync"
+          ]
+        },
+        "edges": [
+          [
+            "ts-basic-service",
+            "ts-price-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-route-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-station-service"
+          ],
+          [
+            "ts-basic-service",
+            "ts-train-service"
+          ],
+          [
+            "ts-config-service",
+            "tsdb"
+          ],
+          [
+            "ts-contacts-service",
+            "tsdb"
+          ],
+          [
+            "ts-gateway-service",
+            "ts-preserve-service"
+          ],
+          [
+            "ts-order-other-service",
+            "tsdb"
+          ],
+          [
+            "ts-order-service",
+            "tsdb"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-basic-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-contacts-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-order-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-seat-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-security-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-travel-service"
+          ],
+          [
+            "ts-preserve-service",
+            "ts-user-service"
+          ],
+          [
+            "ts-price-service",
+            "tsdb"
+          ],
+          [
+            "ts-route-service",
+            "tsdb"
+          ],
+          [
+            "ts-seat-service",
+            "ts-config-service"
+          ],
+          [
+            "ts-seat-service",
+            "ts-order-service"
+          ],
+          [
+            "ts-security-service",
+            "ts-order-other-service"
+          ],
+          [
+            "ts-security-service",
+            "ts-order-service"
+          ],
+          [
+            "ts-security-service",
+            "tsdb"
+          ],
+          [
+            "ts-station-service",
+            "tsdb"
+          ],
+          [
+            "ts-train-service",
+            "tsdb"
+          ],
+          [
+            "ts-travel-service",
+            "ts-basic-service"
+          ],
+          [
+            "ts-travel-service",
+            "ts-seat-service"
+          ],
+          [
+            "ts-travel-service",
+            "tsdb"
+          ],
+          [
+            "ts-user-service",
+            "tsdb"
+          ]
+        ],
+        "groups": {
+          "native": 115,
+          "obi": 108
+        },
+        "native_reached": [
+          "ts-gateway-service"
+        ],
+        "mysql_callers": 11,
+        "forecast": {
+          "healthy": {
+            "availability": 1,
+            "harm_per_1000": 0,
+            "status": "forecast",
+            "estimator": "independent_replica",
+            "trials": 1
+          },
+          "k6": {
+            "availability": 0.12839,
+            "harm_per_1000": 871.61,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k16": {
+            "availability": 0.0016477777777777777,
+            "harm_per_1000": 998.3522222222222,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k26": {
+            "availability": 3.3333333333333333e-06,
+            "harm_per_1000": 999.9966666666667,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k36": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          },
+          "k46": {
+            "availability": 0,
+            "harm_per_1000": 1000,
+            "status": "forecast",
+            "estimator": "fixed_k_replica_slots",
+            "trials": 900000
+          }
+        }
+      }
+    }
+  }
+}

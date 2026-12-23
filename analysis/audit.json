@@ -1,0 +1,70 @@
+{
+  "fineract": {
+    "campaign": "46256368155",
+    "system": "fineract",
+    "mode": "full",
+    "source_sha": "eff41576d64838871f2348133b63cff25a3f3fbe",
+    "forecast_run": "46234278411",
+    "forecast_results_sha256": "a866dbb728ea8507a0c952af43560868ca468c4ff38ae8b41957a0832ed537da",
+    "target": 250,
+    "wave": 48,
+    "consecutive_stalled_waves": 0,
+    "recovery_revision": {
+      "previous_sha": "1aad09214a2b767a68e7b6162e40df089e2636eb",
+      "previous_wave": 2
+    },
+    "state_sha256": "3625cadfc3ed7afd306027ba7650591973181673dedcabd980b775105b47624f",
+    "checks": {
+      "windows": 50000,
+      "unready_before": 0,
+      "unready_after": 0,
+      "no_restore_time": 1833,
+      "retried_probe": 4416,
+      "requests": 250000000,
+      "http_4xx": 0
+    },
+    "interruptions_by_phase": {
+      "restore": 1833,
+      "deploy": 31,
+      "inject": 2
+    }
+  },
+  "train-ticket": {
+    "campaign": "46256390910",
+    "system": "train-ticket",
+    "mode": "full",
+    "source_sha": "cbadc48ccc2e508d8b5b5582b897b62e36443157",
+    "forecast_run": "46253238914",
+    "forecast_results_sha256": "be494261e564ff60ce874fb02861efaa83a2bff91dfea02046a3e5e1abb40637",
+    "target": 250,
+    "wave": 43,
+    "consecutive_stalled_waves": 0,
+    "recovery_revision": {
+      "previous_sha": "eff41576d64838871f2348133b63cff25a3f3fbe",
+      "previous_wave": 4
+    },
+    "earlier_recovery_revisions": [
+      {
+        "previous_sha": "1aad09214a2b767a68e7b6162e40df089e2636eb",
+        "previous_wave": 1
+      }
+    ],
+    "state_sha256": "0f5eb886f1d3343d9a3c4d179117999ccb8a418eea686b13ac18dd31e0a8453f",
+    "checks": {
+      "windows": 62500,
+      "unready_before": 10552,
+      "unready_after": 12758,
+      "no_restore_time": 1548,
+      "retried_probe": 21480,
+      "requests": 35937500,
+      "http_4xx": 0
+    },
+    "interruptions_by_phase": {
+      "prepare": 841,
+      "restore": 1548,
+      "deploy": 218,
+      "inject": 1,
+      "runner": 6
+    }
+  }
+}

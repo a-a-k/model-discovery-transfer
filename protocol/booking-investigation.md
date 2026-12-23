@@ -1,10 +1,10 @@
 # Train Ticket booking after one Order withdrawal
 
-## Decision before the application experiment
+## Design
 
-The original research criterion is the same useful result at lower total cost or a better result at comparable cost. The strongest direct comparator checks the same graph for surviving replicas and compares external HTTP outcomes and SQL in the intact and fault windows, with identical traces, semantics, control quality, stopping and follow-up. It also detects the prior 109/115 lost confirmations. The topology-only prediction of zero additional losses is equivalent to the surviving-replica rule here. Charge both methods for preparation, discovery or inventory, setup, any failed attempts, tracing, interpretation, patching, verification and early stopping. There is no identified PBS-specific saving in this case.
+The direct comparator checks the same graph for surviving replicas and compares external HTTP outcomes and SQL in the intact and fault windows, with identical traces, semantics, control quality, stopping and follow-up. It also detects the prior 109/115 lost confirmations. The topology-only prediction of zero additional losses is equivalent to the surviving-replica rule here. Charge both methods for preparation, discovery or inventory, setup, any failed attempts, tracing, interpretation, patching, verification and early stopping. There is no identified PBS-specific saving in this case.
 
-Independent skeptic and lead verdicts are both **NO-GO for a PBS advantage claim** and **GO for the separately requested application diagnosis and repair check**. Neither a repair nor an improved residual on the repaired application proves predictive accuracy on the original application. No fitting, code change or new mixed-refresh forecast for PBS.
+Neither a repair nor an improved residual on the repaired application proves predictive accuracy on the original application. No fitting, code change or new mixed-refresh forecast for PBS.
 
 ## Diagnostic hypothesis and intervention
 
@@ -45,10 +45,10 @@ The strongest evidence concerns backlog after address convergence. In the full e
 
 There were no duplicate rows per synthetic document, incorrect positive confirmations or unknown final audits. Orders without timely confirmation persisted in both modified deployments. A client retry could be consequential. No retry or duplicate purchase was demonstrated. Train Ticket exposes account order queries, but we did not test user recovery following a timeout. The two-second objective belongs to this experiment.
 
-### Decision after review
+### Interpretation
 
 One weak control per pair and one deployment per cell prevent a confirmatory repair claim. In particular the late original control already lost 16 bookings. This evidence supports a candidate mitigation and a reproducible failure mode. The change has only been tested on the study branch.
 
-The investigator and independent skeptic retain **NO-GO on superiority or verified forecast accuracy**. The unchanged structural model M0 implies zero excess when two replicas remain. It missed the observed excess in all four cells. There was no sealed M3 forecast for this mixed refresh profile. The discrepancy prompted the investigation. Stacks, network observations and database reconciliation localized the delays. Direct comparison of control, withdrawal and SQL detects the same symptom. [Job durations](../results/booking-investigation/job-durations.csv) include a failed build check, its correction and four deployments. They omit the earlier discovery, analyst effort and reporting. No comparative full-cost or time-to-detection claim follows.
+The unchanged structural model M0 implies zero excess when two replicas remain. It missed the observed excess in all four cells. There was no sealed M3 forecast for this mixed refresh profile. The discrepancy prompted the investigation. Stacks, network observations and database reconciliation localized the delays. Direct comparison of control, withdrawal and SQL detects the same symptom. [Job durations](../results/booking-investigation/job-durations.csv) include a failed build check, its correction and four deployments. They omit the earlier discovery, analyst effort and reporting. No comparative full-cost or time-to-detection claim follows.
 
 The [archive](../results/booking-investigation/SHA256SUMS) contains the four compressed job records and derived tables. Stage timestamps in each booking are relative to its start. Client membership and network times are relative to the withdrawal command. Audit horizons are relative to the end of the load block.

@@ -1,4 +1,4 @@
-"""Offline registration from the frozen STVR masks and model receipts."""
+"""Offline registration from the archived outage sets and model receipts."""
 import csv
 import gzip
 import hashlib
@@ -34,9 +34,11 @@ def predict(model, stopped):
 
 
 def build(base):
-    archive = base/'support/windows.csv.gz'
-    prior = base/'evidence/train-ticket/results.json'
-    model = json.loads((base/'support/models.json').read_bytes())['train-ticket-r3-model']
+    data = base/'analysis' if (base/'analysis/windows.csv.gz').is_file() else base/'support'
+    archive = data/'windows.csv.gz'
+    inputs = data/'inputs' if (data/'inputs').is_dir() else base/'evidence'
+    prior = inputs/'train-ticket/results.json'
+    model = json.loads((data/'models.json').read_bytes())['train-ticket-r3-model']
     for op in model['operations'].values():
         del op['forecast']
     ids = sorted(dict(model['frame']))
@@ -70,9 +72,8 @@ def build(base):
                 break
     return dict(salt=salt,model=model,excluded=len(old),excluded_disagreements=previous,
                 numerator=numerator,denominator=denominator,cells=cells,
-                inputs={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in [archive,prior,base/'support/models.json']})
+                inputs={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in [archive,prior,data/'models.json']})
 
 
 if __name__=='__main__':
     PLAN.write_text(json.dumps(build(Path(sys.argv[1])),indent=2)+'\n')
-

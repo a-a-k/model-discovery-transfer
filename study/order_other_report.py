@@ -1,4 +1,4 @@
-"""Offline adjudication of the predeclared Train Ticket validation. Python 3.11+."""
+"""Verify the registered Train Ticket outcomes. Python 3.11+."""
 from datetime import datetime
 import hashlib
 import json

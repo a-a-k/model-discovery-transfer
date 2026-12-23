@@ -1,10 +1,10 @@
 # Budget for Train Ticket connection attempts
 
-## Decision before testing
+## Intervention and scope
 
 An engineering question follows from [late order creation in early pair 2](booking-repeat.md#why-the-early-result-missed-the-decision-rule). Does a shorter connect timeout in Security and Preserve reduce the additional loss of timely, correct bookings compared with the existing two-second setting? A shorter attempt could leave enough time for subsequent calls. It could also fail a recoverable request sooner. A timeout governs one connection attempt on the shared RestTemplate of each service. It does not govern the full call, remaining deadline, queue, or only calls to Order.
 
-Investigator and independent skeptic record GO for this application experiment and NO-GO for a claim of PBS superiority. PBS stays unchanged. Direct inspection of the same healthy timings can select the same candidate. A direct surviving-replica check, HTTP and SQL outcomes, stacks and client routes have the same information. A comparison of useful accuracy or cost would require inventory or discovery, setup, failed runs, human diagnosis, implementation and verification under equal stopping opportunities. The application jobs alone cannot establish it.
+PBS stays unchanged. Direct inspection of the same healthy timings can select the same candidate. A direct surviving-replica check, HTTP and SQL outcomes, stacks and client routes have the same information. A comparison of useful accuracy or cost would require inventory or discovery, setup, failed runs, human diagnosis, implementation and verification under equal stopping opportunities. The application jobs alone cannot establish it.
 
 ## Candidate from prior control windows
 
@@ -65,6 +65,6 @@ The [post hoc request audit](https://github.com/a-a-k/model-discovery-transfer/a
 
 For all 41 failed bookings with a recorded creation target, Preserve selected the removed Order replica and the call raised an exception. The remaining booking (late block 2, index 624) returned HTTP 500 after 824 ms. No creation start was observed and no matching order was found. Its cause remains unresolved. After all three callers logged exclusion of the removed address, the observed losses with both short settings were 0/489 early and 0/55 late. Audit follow-up is limited to about 150 seconds after traffic.
 
-The observed improvement helps distinguish two operational risks. A user may wait past the deadline while an order is eventually created, or creation may fail while an obsolete destination is still selected. The joint short setting removed observed instances of the first in these withdrawals. It did not prevent all instances of the second. No booking was retried. These findings support testing the setting in this workload. They do not establish a production default or the accuracy or cost advantage of PBS. Independent and lead review retain NO-GO for that research claim.
+The observed improvement helps distinguish two operational risks. A user may wait past the deadline while an order is eventually created, or creation may fail while an obsolete destination is still selected. The joint short setting removed observed instances of the first in these withdrawals. It did not prevent all instances of the second. No booking was retried. These findings support testing the setting in this workload. They do not establish a production default or the accuracy or cost advantage of PBS.
 
 [Budget](../results/booking-factor/budget.json) · [All settings](../results/booking-factor/settings.csv) · [Paired results](../results/booking-factor/pairs.csv) · [Decision rules and tests](../results/booking-factor/phases.csv) · [Single-client contrasts](../results/booking-factor/effects.csv) · [Block-level interactions](../results/booking-factor/interaction.csv) · [Outcomes by window](../results/booking-factor/outcomes.csv) · [Client records](../results/booking-factor/clients.csv) · [Creation targets](../results/booking-targets/targets.csv) · [Individual residual failures](../results/booking-targets/residual.csv) · [Audit checksums](../results/booking-targets/SHA256SUMS)

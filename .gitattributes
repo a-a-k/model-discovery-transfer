@@ -1,2 +1,7 @@
 * text=auto eol=lf
 results/five-systems/evidence/** -text
+
+*.gz -text
+analysis/inputs/** -text -diff
+analysis/*.csv -text whitespace=cr-at-eol
+analysis/*.json -text whitespace=cr-at-eol

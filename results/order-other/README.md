@@ -20,7 +20,7 @@ All 20 fresh deployments ran once on 22 December 2026. No missing controls, reje
 
 Set 2 also lost all 460 searches. Both rules predicted search success. After recovery one search and two bookings exceeded the deadline, with all 115 orders matched in SQL. This set was retained. No post-intervention search gate applied to the six-instance test.
 
-**Post-execution review.** Investigator and independent skeptic both accept the two scoped validation results and reject any claim of PBS superiority over an equally informed direct presence check. The additional service requirement explains the prediction change. The graph already contained the dependency. No change was made to the graph algorithm. The two rules used the same budgets, inputs and stopping. The 20 four-CPU jobs used 37,360 runner-seconds over a 2,602-second span, including setup, measurements, audits and restoration. These are shared costs. Discovery, human effort and comparative implementation costs were not measured in this follow-up.
+**Interpretation and cost.** The additional service requirement explains the prediction change. The graph already contained the dependency. No change was made to the graph algorithm. The two rules used the same budgets, inputs and stopping. The 20 four-CPU jobs used 37,360 runner-seconds over a 2,602-second span, including setup, measurements, audits and restoration. These are shared costs. Discovery, human effort and comparative implementation costs were not measured in this follow-up.
 
 ## Reproduction
 
@@ -30,4 +30,3 @@ From the repository root, run `python study/order_other_report.py` using Python 
 - `preparation.json` combines the 120 preparation reports. There were no contact replacements.
 - `jobs.json` contains GitHub job IDs, times and conclusions. `summary.json` is the checked report.
 - `source-sets.json` retains the two six-instance sets from the model-source run for independent sampling checks alongside the archived repeated sets. Input hashes are in the frozen assignments.
-

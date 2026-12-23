@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "Please cite this software when using the code or measurements."
+type: software
+title: "Model discovery and graph simulation for Apache Fineract and Train Ticket"
+authors:
+  - family-names: Krasnovsky
+    given-names: Anatoly A.
+    orcid: "https://orcid.org/0000-0001-6842-7340"
+    affiliation: "Innopolis University and MB3R Lab"
+version: "1.0.0"
+date-released: 2026-12-23
+repository-code: "https://github.com/a-a-k/model-discovery-transfer"
+url: "https://github.com/a-a-k/model-discovery-transfer/releases/tag/v1.0.0"
+license: MIT
+abstract: >-
+  Software, experiment inputs and offline verification scripts for trace-based
+  dependency discovery and graph simulation. The archive includes repeated
+  outage measurements, replica withdrawals and prospective validation of
+  a booking dependency in Train Ticket.
+keywords:
+  - model discovery
+  - graph simulation
+  - fault injection
+  - software reliability
+  - distributed systems
+  - resilience testing

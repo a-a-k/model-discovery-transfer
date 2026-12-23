@@ -1,0 +1,6 @@
+release_tag,asset_name,bytes,sha256,download_url
+icse-replication-46234278411-1,results.json,2229766,a866dbb728ea8507a0c952af43560868ca468c4ff38ae8b41957a0832ed537da,https://github.com/a-a-k/model-discovery-transfer/releases/download/icse-replication-46234278411-1/results.json
+icse-replication-46253238914-1,results.json,467941,be494261e564ff60ce874fb02861efaa83a2bff91dfea02046a3e5e1abb40637,https://github.com/a-a-k/model-discovery-transfer/releases/download/icse-replication-46253238914-1/results.json
+icse-rounds-46256368155-w48,state.json.gz,6980272,3625cadfc3ed7afd306027ba7650591973181673dedcabd980b775105b47624f,https://github.com/a-a-k/model-discovery-transfer/releases/download/icse-rounds-46256368155-w48/state.json.gz
+icse-rounds-46256390910-w43,state.json.gz,68850714,0f5eb886f1d3343d9a3c4d179117999ccb8a418eea686b13ac18dd31e0a8453f,https://github.com/a-a-k/model-discovery-transfer/releases/download/icse-rounds-46256390910-w43/state.json.gz
+icse-rail-audit-46252402622-1,audit.json,244968,6a1d9400b694cafbeb101cd9c05fc13ce6320e0ca34b420718f63b718a5b360a,https://github.com/a-a-k/model-discovery-transfer/releases/download/icse-rail-audit-46252402622-1/audit.json

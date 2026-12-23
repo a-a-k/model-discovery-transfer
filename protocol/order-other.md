@@ -1,8 +1,8 @@
 # Prospective test of the Order Other requirement
 
-Before new observations, 22 December 2026. Train Ticket v1.0.0, G1234 and three Order replicas. A review of the original failure sets and Security code suggested that booking requires Order Other even on this train. Keep Sheaft and both historical prediction files intact.
+Registered on 22 December 2026. Train Ticket v1.0.0, G1234 and three Order replicas. The original failure sets and the Security service implementation suggested that booking requires Order Other even on this train. Keep Sheaft and both historical prediction files intact.
 
-**Decision before execution.** Investigator and independent skeptic both give GO for the two validation questions requested here. Both give NO-GO for superiority of PBS over an equally informed direct test. Given the same blocking edges and requirements, direct presence of the required services is sufficient on these graphs. Requiring all edge endpoints yields the candidate rule exactly. The proposed improvement comes from correcting a declaration, not graph traversal. Both rules use identical observations, sample sizes and stopping. Full comparative costs would include acquisition, inspection, setting up, failed attempts, prediction, running, SQL audits, restoration, analysis, human work and equally available early stopping. Record elapsed effort and technical interruptions. No comparative savings claim.
+**Comparison.** Given the same blocking edges and requirements, direct presence of the required services is sufficient on these graphs. Requiring all edge endpoints yields the candidate rule exactly. The proposed improvement comes from correcting a declaration, not graph traversal. Both rules use identical observations, sample sizes and stopping. Full comparative costs would include acquisition, inspection, setting up, failed attempts, prediction, running, SQL audits, restoration, analysis, human work and equally available early stopping. Record elapsed effort and technical interruptions. No comparative savings claim.
 
 ## Primary endpoints
 
