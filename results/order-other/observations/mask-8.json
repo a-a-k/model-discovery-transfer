@@ -1,0 +1,166 @@
+{
+  "cell": {
+    "id": "mask-8",
+    "seed": 108,
+    "stopped": [
+      "nacos#1",
+      "ts-admin-route-service#1",
+      "ts-order-other-service#1",
+      "ts-order-service#3",
+      "ts-ticket-office-service#1",
+      "ts-verification-code-service#1"
+    ],
+    "prediction": [
+      1,
+      1,
+      0
+    ]
+  },
+  "plan_hash": "7d33f9c8a122d785b8d154825b718ffb579a219187b12bd60cd2a117b65f093e",
+  "run": "51130189435",
+  "sha": "ef6c424f7a03240517150b9fa5946cf5271d9b72",
+  "attempt": "1",
+  "cpus": 4,
+  "stages": {
+    "deploy": 0.0,
+    "warm": 687.936,
+    "fixtures": 894.52,
+    "baseline": 952.929,
+    "intervention": 1002.408,
+    "test": 1033.616,
+    "restore": 1212.862,
+    "recovery": 1351.593,
+    "complete": 1400.812
+  },
+  "phase": "complete",
+  "images": {
+    "ts-order-other-service": [
+      "sha256:34b1a2aa9a44c272cd710dc99b61deb3a85bd3179c00b9402917a852fc9d5b10"
+    ],
+    "ts-preserve-service": [
+      "sha256:38fb31c5484371a258f6b20f8f623ee4781d1289067a082d1cd5ca88699ef438"
+    ],
+    "ts-security-service": [
+      "sha256:95e36b8c03b1e83af56be23f1e6c6eaa9ab4d2c8a524b4f00fe2ba1d0226a436"
+    ]
+  },
+  "intact": {
+    "start": 1797963398.0511994,
+    "end": 1797963427.2151225,
+    "after": null,
+    "first": 1797963398.095,
+    "search": {
+      "n": 460,
+      "http": 460,
+      "ack": 460,
+      "codes": {
+        "200": 460
+      }
+    },
+    "reserve": {
+      "n": 115,
+      "http": 115,
+      "ack": 115,
+      "codes": {
+        "200": 115
+      }
+    },
+    "security": {
+      "http": 403,
+      "accepted": false
+    },
+    "sql20": {
+      "matches": 115,
+      "confirmed": 115,
+      "unknown": 0,
+      "duplicate": 0,
+      "lag": 20.09
+    }
+  },
+  "command": 1797963447.5274754,
+  "before": {
+    "time": 1797963478.7354863,
+    "absent": 6,
+    "alive": 45,
+    "unready": 0
+  },
+  "test": {
+    "start": 1797963478.7385702,
+    "end": 1797963507.9038658,
+    "after": {
+      "time": 1797963508.0750475,
+      "absent": 6,
+      "alive": 45,
+      "unready": 0
+    },
+    "first": 1797963478.812,
+    "search": {
+      "n": 460,
+      "http": 460,
+      "ack": 460,
+      "codes": {
+        "200": 460
+      }
+    },
+    "reserve": {
+      "n": 115,
+      "http": 0,
+      "ack": 0,
+      "codes": {
+        "500": 115
+      }
+    },
+    "security": {
+      "http": 403,
+      "accepted": false
+    },
+    "sql20": {
+      "matches": 0,
+      "confirmed": 0,
+      "unknown": 0,
+      "duplicate": 0,
+      "lag": 20.084
+    },
+    "sql150": {
+      "matches": 0,
+      "confirmed": 0,
+      "unknown": 0,
+      "duplicate": 0,
+      "lag": 150.077
+    }
+  },
+  "restored": {
+    "start": 1797963796.7146082,
+    "end": 1797963825.8510177,
+    "after": null,
+    "first": 1797963796.76,
+    "search": {
+      "n": 460,
+      "http": 460,
+      "ack": 460,
+      "codes": {
+        "200": 460
+      }
+    },
+    "reserve": {
+      "n": 115,
+      "http": 115,
+      "ack": 115,
+      "codes": {
+        "200": 115
+      }
+    },
+    "security": {
+      "http": 403,
+      "accepted": false
+    },
+    "sql20": {
+      "matches": 115,
+      "confirmed": 115,
+      "unknown": 0,
+      "duplicate": 0,
+      "lag": 20.08
+    }
+  },
+  "elapsed_s": 1400.813
+}

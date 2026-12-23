@@ -1,0 +1,200 @@
+{
+  "missing": [],
+  "failed_control_or_missing_measurement": [],
+  "incomplete_recovery_or_setup": [],
+  "pairs_sham_off": [
+    [
+      115,
+      0
+    ],
+    [
+      115,
+      0
+    ],
+    [
+      115,
+      0
+    ],
+    [
+      115,
+      0
+    ],
+    [
+      115,
+      0
+    ],
+    [
+      115,
+      0
+    ]
+  ],
+  "strict_decreases": 6,
+  "sign_p": 0.015625,
+  "complete_loss": true,
+  "new_mask_http": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "share": 0.020903274571954063,
+  "conditional_gain": 1.0,
+  "conditional_lower": 0.03967720868007929,
+  "population_gain_pp": 2.0903274571954062,
+  "population_lower_pp": 0.08293835872884164,
+  "improvement": true,
+  "job_seconds": 37360.0,
+  "parallel_span_seconds": 2602.0,
+  "job_failures": [],
+  "diagnostics": {
+    "baseline": {
+      "deployments": 20,
+      "search": {
+        "ack": 9200,
+        "codes": {
+          "200": 9200
+        }
+      },
+      "reserve": {
+        "ack": 2300,
+        "codes": {
+          "200": 2300
+        }
+      },
+      "sql20": {
+        "matches": 2300,
+        "confirmed": 2300,
+        "unknown": 0,
+        "duplicate": 0
+      },
+      "security_http": {
+        "403": 20
+      }
+    },
+    "six": {
+      "deployments": 8,
+      "search": {
+        "ack": 3220,
+        "codes": {
+          "200": 3220,
+          "transport-1050": 460
+        }
+      },
+      "reserve": {
+        "ack": 0,
+        "codes": {
+          "transport-1050": 574,
+          "500": 346
+        }
+      },
+      "sql20": {
+        "matches": 0,
+        "confirmed": 0,
+        "unknown": 0,
+        "duplicate": 0
+      },
+      "sql150": {
+        "matches": 0,
+        "confirmed": 0,
+        "unknown": 0,
+        "duplicate": 0
+      },
+      "security_http": {
+        "403": 8
+      }
+    },
+    "recovery": {
+      "deployments": 20,
+      "search": {
+        "ack": 9199,
+        "codes": {
+          "200": 9199,
+          "transport-1050": 1
+        }
+      },
+      "reserve": {
+        "ack": 2298,
+        "codes": {
+          "200": 2298,
+          "transport-1050": 2
+        }
+      },
+      "sql20": {
+        "matches": 2300,
+        "confirmed": 2298,
+        "unknown": 0,
+        "duplicate": 0
+      },
+      "security_http": {
+        "403": 20
+      }
+    },
+    "off": {
+      "deployments": 6,
+      "search": {
+        "ack": 2760,
+        "codes": {
+          "200": 2760
+        }
+      },
+      "reserve": {
+        "ack": 0,
+        "codes": {
+          "transport-1050": 503,
+          "500": 187
+        }
+      },
+      "sql20": {
+        "matches": 0,
+        "confirmed": 0,
+        "unknown": 0,
+        "duplicate": 0
+      },
+      "sql150": {
+        "matches": 0,
+        "confirmed": 0,
+        "unknown": 0,
+        "duplicate": 0
+      },
+      "security_http": {
+        "403": 6
+      }
+    },
+    "sham": {
+      "deployments": 6,
+      "search": {
+        "ack": 2760,
+        "codes": {
+          "200": 2760
+        }
+      },
+      "reserve": {
+        "ack": 690,
+        "codes": {
+          "200": 690
+        }
+      },
+      "sql20": {
+        "matches": 690,
+        "confirmed": 690,
+        "unknown": 0,
+        "duplicate": 0
+      },
+      "sql150": {
+        "matches": 690,
+        "confirmed": 690,
+        "unknown": 0,
+        "duplicate": 0
+      },
+      "security_http": {
+        "403": 6
+      }
+    }
+  },
+  "preparation_blocks": 120,
+  "contact_incidents": 0
+}

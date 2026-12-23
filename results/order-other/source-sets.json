@@ -1,0 +1,18 @@
+{
+  "train-ticket-r3-k6-s101": [
+    "ts-notification-service#1",
+    "ts-preserve-service#1",
+    "ts-station-food-service#1",
+    "ts-station-service#1",
+    "ts-train-service#1",
+    "ts-travel-plan-service#1"
+  ],
+  "train-ticket-r3-k6-s102": [
+    "ts-admin-route-service#1",
+    "ts-admin-travel-service#1",
+    "ts-basic-service#1",
+    "ts-consign-service#1",
+    "ts-preserve-other-service#1",
+    "ts-price-service#1"
+  ]
+}
