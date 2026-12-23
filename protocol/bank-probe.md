@@ -2,7 +2,7 @@
 
 Registered before the runs. The earlier [gateway observations](five-diagnostic-notes.md#fineract) motivate one engineering test. With Sheaft and the API unchanged, does a shorter wait for the health check to connect remove a stopped replica sooner and reduce additional unsuccessful user operations?
 
-Investigator and independent skeptic both record GO for this requested application check and NO-GO for a PBS advantage. The structural projection is zero extra losses with two surviving copies, equivalent here to checking that a replica survives. Direct HAProxy statistics, route logs, client outcomes and the SQL audit with the same timing and architecture knowledge diagnose the same problem. A comparative claim would require equivalent preparation, discovery or inventory, acquisition, analysis, changes, verification, failures, personnel and runner time, including early stopping. No PBS change, new method or superiority claim.
+The structural projection is zero extra losses with two surviving copies, equivalent here to checking that a replica survives. Direct HAProxy statistics, route logs, client outcomes and the SQL audit with the same timing and architecture knowledge diagnose the same problem. A comparative claim would require equivalent preparation, discovery or inventory, acquisition, analysis, changes, verification, failures, personnel and runner time, including early stopping.
 
 ## Intervention
 

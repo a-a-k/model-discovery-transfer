@@ -1,6 +1,6 @@
 # Prospective withdrawal comparison
 
-[Question, cost and independent review](five-system-decision.md) · [Healthy source jobs](five-sources.json) · [Forecast run](https://github.com/a-a-k/model-discovery-transfer/actions/runs/49145502355)
+[Comparison design and costs](five-system-decision.md) · [Healthy source jobs](five-sources.json) · [Forecast run](https://github.com/a-a-k/model-discovery-transfer/actions/runs/49145502355)
 
 Each configuration gets a fresh standard public Ubuntu runner. A job must verify the archived forecast checksum before bringing up the application. The first matrix measures ten deployments, one paired block per configuration. Its purpose is to check the intervention, alignment and external predictions before repetition. One deployment supplies one draw. Requests within it are dependent. These measurements cannot estimate between-deployment uncertainty or replace the previous random-outage series.
 
